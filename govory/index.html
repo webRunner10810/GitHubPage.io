@@ -107,7 +107,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05h</span></div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05i</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -192,6 +192,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <li><b>Ukrainian voice:</b> Settings → Accessibility → Spoken Content → Voices → Ukrainian → download <b>Lesya (Enhanced)</b>.</li>
       <li><b>Dictation on:</b> Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>.</li>
       <li><b>Let Safari listen:</b> Settings → Privacy &amp; Security → Speech Recognition and Microphone → allow <b>Safari</b>.</li>
+      <li><b>Stop the microphone pop-up:</b> Settings → Apps → Safari → Microphone → <b>Allow</b> (on older iPadOS: Settings → Safari → Microphone). Also Settings → Privacy &amp; Security → Speech Recognition → <b>Safari on</b>.</li>
       <li><b>Open in Safari</b> from a web address (not inside the Claude app, which blocks the microphone). Tap Share → <b>Add to Home Screen</b> for a one-tap icon; if the mic stops working from the icon, use the Safari tab.</li>
       <li>Use headphones with a mic, or keep the iPad 30–40 cm (about a foot) away, so the app doesn't hear its own voice.</li>
       <li>If the voice turns quiet after you speak (an iPadOS quirk), tap 🔊 Listen once more or toggle the volume.</li>
@@ -378,20 +379,21 @@ let rec=null,recActive=false,lastErr="",uses=0;
 function makeRec(){const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
   if(!rec||attempt>0||recActive){if(rec&&recActive){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false}
-  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;
+  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;const t0=Date.now();
   const finish=()=>{if(settled)return;settled=true;clearTimeout(t);recActive=false;
     const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};lastErr=out.err||"";
     // a recognizer that dies without ever starting gets one fresh retry
-    if(out.err&&!started&&attempt===0&&out.err!=="not-allowed"&&out.err!=="service-not-allowed"){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
+    if(out.err&&!started&&attempt===0&&Date.now()-t0<3000&&!["not-allowed","service-not-allowed","aborted"].includes(out.err)){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
     res(out)};
   r.onstart=()=>{started=true;recActive=true;uses++};
-  r.onaudiostart=()=>{started=true};
+  // start the 10 s listening clock only once the mic is really on, so Safari's permission pop-up isn't cut short
+  r.onaudiostart=()=>{started=true;clearTimeout(t);t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000)};
   r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
       if(R.isFinal)finals=[...R].map(a=>a.transcript);else last=R[0].transcript}
     if(onPartial)onPartial(finals?finals[0]:last)};
   r.onerror=e=>{err=e.error};
   r.onend=finish;
-  t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000);
+  t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},60000);
   try{r.start()}catch(e){err="start";finish()}})}
 
 function warn(m){const w=$("warn");w.textContent=m;w.classList.add("show")}
