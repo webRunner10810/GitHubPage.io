@@ -105,7 +105,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05f</span></div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05g</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -141,6 +141,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
     <div class="opts">
       <label><input type="checkbox" id="slow" checked> Slow voice</label>
       <label><input type="checkbox" id="hideRom"> Hide pronunciation</label>
+      <button class="mini" id="resetMic" style="color:var(--blue);font-size:14px">🔄 Reset microphone</button>
     </div>
     <div class="warn" id="warn"></div>
     <div class="dots" id="dots"></div>
@@ -182,21 +183,12 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
     <div class="status" id="xStatus"></div>
   </details>
 
-  <details class="card setup" id="diag">
-    <summary>Mic log (for troubleshooting)</summary>
-    <p style="font-size:14px;color:var(--muted);margin:6px 0 8px">After a phrase fails, open this and send Claude a screenshot or tap Copy.</p>
-    <pre id="micLog" style="font-size:13px;line-height:1.45;white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10px;max-height:260px;overflow:auto;margin:0">(empty)</pre>
-    <div class="row"><button class="btn" id="logCopy">Copy log</button><button class="btn" id="logClear">Clear</button></div>
-    <div class="status" id="logStatus"></div>
-  </details>
-
   <details class="card setup" id="setup">
     <summary>iPad setup checklist</summary>
     <ol>
       <li><b>Ukrainian voice:</b> Settings → Accessibility → Spoken Content → Voices → Ukrainian → download <b>Lesya (Enhanced)</b>.</li>
       <li><b>Dictation on:</b> Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>.</li>
       <li><b>Let Safari listen:</b> Settings → Privacy &amp; Security → Speech Recognition and Microphone → allow <b>Safari</b>.</li>
-      <li><b>Stop repeat mic prompts:</b> in Safari tap the <b>aA</b> (or page menu) button in the address bar → Website Settings → Microphone → <b>Allow</b>. Then Safari stops asking every time you open the app or use 🔄 Reset microphone.</li>
       <li><b>Open in Safari</b> from a web address (not inside the Claude app, which blocks the microphone). Tap Share → <b>Add to Home Screen</b> for a one-tap icon; if the mic stops working from the icon, use the Safari tab.</li>
       <li>Use headphones with a mic, or keep the iPad 30–40 cm (about a foot) away, so the app doesn't hear its own voice.</li>
       <li>If the voice turns quiet after you speak (an iPadOS quirk), tap 🔊 Listen once more or toggle the volume.</li>
@@ -205,12 +197,6 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
   </div>
   </div>
 </main>
-<div id="resume" style="display:none;position:fixed;left:0;right:0;bottom:0;padding:16px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.12);z-index:10">
-  <div style="max-width:1180px;margin:0 auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-    <div style="flex:1 1 260px;font-size:16px" id="resumeMsg">Fresh start done, so the microphone keeps working.</div>
-    <button class="btn primary" id="resumeBtn" style="flex:0 0 auto;padding:14px 28px">▶ Continue</button>
-  </div>
-</div>
 
 <script>
 const STAGES=[
@@ -325,7 +311,6 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 // loose = forgive sounds a recognizer often confuses (и/і, е/є, Russian spellings, soft sign)
 const loose=t=>norm(t).replace(/[іїы]/g,"и").replace(/[єэ]/g,"е").replace(/ё/g,"о").replace(/ґ/g,"г").replace(/[ьъ]/g,"").replace(/сч|шч|щ/g,"ш").replace(/тьс|тс/g,"ц").replace(/\s+/g,"");
 const ratio=(a,b)=>{const M=Math.max(a.length,b.length)||1;return 1-lev(a,b)/M};
-// only the и/і minimal pairs need strict scoring; everything else forgives listener spelling
 const STRICT=new Set(["кит","кіт","лис","ліс","бик","бік"]);
 function scoreAlt(target,alt){const strict=STRICT.has(norm(target));let x=sim(target,alt,strict);
   if(plain(target).trim().split(/\s+/).length===1)for(const w of norm(alt).split(" "))if(w)x=Math.max(x,sim(target,w,strict));
@@ -348,9 +333,6 @@ async function speak(text){const t=plain(text);
 
 // ---- recognition
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const APPV="v12-05f";let micLog=[];try{micLog=JSON.parse(sessionStorage.getItem("uaMicLog")||"[]")}catch(e){}
-function mlog(m){const d=new Date();micLog.push(String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0")+"."+String(d.getMilliseconds()).padStart(3,"0").slice(0,1)+" "+m);micLog=micLog.slice(-40);
-  try{sessionStorage.setItem("uaMicLog",JSON.stringify(micLog))}catch(e){}const el=document.getElementById("micLog");if(el)el.textContent=micLog.slice().reverse().join("\n")}
 if(!SR)warn("Speech recognition isn't available in this browser. Use Chrome (Android/desktop) or Safari (iPhone). You can still listen and score yourself with the 1–4 buttons.");
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 if(SR&&inFrame)warn("Heads-up: inside the Claude app, pages usually aren't allowed to use the microphone, so 🎙 Repeat may not hear you. 🔊 Listen and the 1–4 self-rating still work. For automatic scoring, open the app from a normal web address in Safari or Chrome.");
@@ -360,21 +342,21 @@ let rec=null,recActive=false,lastErr="",uses=0;
 function makeRec(){const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
   if(!rec||attempt>0||recActive){if(rec&&recActive){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false}
-  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false,sound=false;const t0=Date.now();
+  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;
   const finish=()=>{if(settled)return;settled=true;clearTimeout(t);recActive=false;
-    const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};out.started=started;out.sound=sound;out.dur=Date.now()-t0;lastErr=out.err||"";
+    const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};lastErr=out.err||"";
     // a recognizer that dies without ever starting gets one fresh retry
-    if(out.err&&!started&&attempt===0&&out.dur<3000&&!["not-allowed","service-not-allowed","aborted"].includes(out.err)){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
+    if(out.err&&!started&&attempt===0&&out.err!=="not-allowed"&&out.err!=="service-not-allowed"){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
     res(out)};
-  r.onstart=()=>{started=true;recActive=true;uses++;mlog("start (use "+uses+")")};
-  r.onaudiostart=()=>{started=true;mlog("audio on");clearTimeout(t);t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000)};r.onsoundstart=()=>{sound=true;mlog("sound")};r.onspeechstart=()=>{sound=true;mlog("speech")};
+  r.onstart=()=>{started=true;recActive=true;uses++};
+  r.onaudiostart=()=>{started=true};
   r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
-      if(R.isFinal){finals=[...R].map(a=>a.transcript);mlog("final: "+finals[0])}else last=R[0].transcript}
+      if(R.isFinal)finals=[...R].map(a=>a.transcript);else last=R[0].transcript}
     if(onPartial)onPartial(finals?finals[0]:last)};
-  r.onerror=e=>{err=e.error;mlog("error: "+e.error)};
-  r.onend=()=>{mlog("end");finish()};
-  t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},45000);
-  mlog("tap -> listen (try "+(attempt+1)+(attempt?", fresh":"")+")");try{r.start()}catch(e){err="start";mlog("start threw: "+(e&&e.name));finish()}})}
+  r.onerror=e=>{err=e.error};
+  r.onend=finish;
+  t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000);
+  try{r.start()}catch(e){err="start";finish()}})}
 
 function warn(m){const w=$("warn");w.textContent=m;w.classList.add("show")}
 
@@ -409,7 +391,7 @@ const ERR={
 function showResult(out){const target=L()[idx][0];
   $("result").classList.add("show");
   if(!out||!out.alts||!out.alts.length){$("score").textContent="Didn't catch that";$("lvl").textContent="";$("lvl").style.background="none";
-    const oneWord=plain(target).trim().split(/\s+/).length===1;const w1=plain(target).replace(/[!?.,]/g,"").trim();$("heard").textContent=(out&&out.err==="no-speech"&&out.sound?(oneWord?`I heard you, but the iPad couldn't make out such a short word. Say it inside a sentence: «Це ${w1}» (tse ${L()[idx][1]}, "it's a ${L()[idx][2]}"). Only the word itself is scored.`:"I heard you, but couldn't make out the words. Try again a little slower."):(ERR[out&&out.err]||ERR["no-speech"]))+(oneWord&&!(out&&out.sound)?` Single words are hard for the iPad: say it louder and slower, or inside a sentence, e.g. «Це ${w1}».`:"")+"  [mic status: "+((out&&out.err)||"unknown")+", tries "+uses+"]";return 0}
+    $("heard").textContent=(ERR[out&&out.err]||ERR["no-speech"])+"  [mic status: "+((out&&out.err)||"unknown")+", tries "+uses+"]";return 0}
   const alts=out.alts;let bestAlt=alts[0],s=scoreAlt(target,alts[0]);alts.forEach(a=>{const x=scoreAlt(target,a);if(x>s){s=x;bestAlt=a}});
   const l=toLevel(s);$("score").textContent=Math.round(s*100)+"%";$("lvl").textContent=l+" · "+LVL[l];$("lvl").style.background=LC[l];
   const heardW=new Set(norm(bestAlt).split(" ").map(loose));
@@ -417,22 +399,11 @@ function showResult(out){const target=L()[idx][0];
   $("heard").innerHTML=`Heard: “${esc(bestAlt)}”<br>Target: ${marked}`;
   setLevel(l);return l}
 
-// ---- self-healing: iPad Safari's recognizer wears out after several uses; a quick reload resets it
-const canRefresh=isIOS&&!inFrame;let okCount=0;
-const SS={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
-function refreshNow(reason,action){mlog("refresh: "+reason);store.set("uaPos2",{s:st,i:idx});SS.set("uaResume",{drill:drilling,action:action||"",slow:$("slow").checked,hide:$("hideRom").checked,reason});location.reload()}
 async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";
   if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
   $("result").classList.add("show");$("score").textContent="Listening…";$("lvl").textContent="";$("lvl").style.background="none";$("heard").textContent="Say the phrase now.";
   const out=await listen(t=>{if(t)$("heard").textContent="Hearing: “"+t+"”"});
-  b.classList.remove("listening");b.textContent="🎙 Repeat";await wait(350);busy=false;
-  const l=showResult(out);
-  if(out&&out.alts)okCount++;
-  // offer a manual reset only when the listener worked earlier and now fails
-  if(out&&out.err&&canRefresh&&okCount>0&&!["not-allowed","service-not-allowed"].includes(out.err)){
-    const rb=document.createElement("button");rb.className="btn";rb.style.marginTop="10px";rb.style.width="100%";rb.textContent="🔄 Reset microphone (reloads the page)";
-    rb.onclick=()=>refreshNow("manual","repeat");$("heard").append(document.createElement("br"),rb)}
-  return l}
+  b.classList.remove("listening");b.textContent="🎙 Repeat";await wait(350);busy=false;return showResult(out)}
 
 $("play").onclick=()=>speak(L()[idx][0]);
 $("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(r)}else doRepeat()};
@@ -536,16 +507,7 @@ $("xImp").onclick=async()=>{let raw=$("xIn").value.trim();if(raw.startsWith("GOV
     const item={id,stage:c.stage,uk:String(c.uk).slice(0,300),rom:String(c.rom||"").slice(0,300),en:String(c.en||"").slice(0,300),note:String(c.note||"").slice(0,160)};
     custom.push(item);have.add(id);n++;await persist(item)}
   saveLocal();render();$("xIn").value="";$("xStatus").textContent=`Imported ${n} new phrase(s).`};
-(()=>{const rz=SS.get("uaResume");if(!rz)return;SS.del("uaResume");
-  $("slow").checked=!!rz.slow;$("hideRom").checked=!!rz.hide;
-  $("resumeMsg").textContent=rz.reason==="stuck"?"The listener is reset. Tap Continue and try that phrase again.":"Quick fresh start done, so the microphone keeps working. Tap Continue.";
-  $("resume").style.display="block";
-  if(rz.action==="repeat"){$("resumeMsg").textContent="Quick fresh start done, so the microphone keeps working. Tap the button, then say the phrase.";$("resumeBtn").textContent="🎙 Tap and speak"}
-  $("resumeBtn").onclick=()=>{$("resume").style.display="none";if(rz.drill)$("drill").click();else if(rz.action==="repeat")doRepeat()}})();
-const envLine=()=>APPV+" · "+(isIOS?"iPad/iOS":"other")+" · "+(inFrame?"in Claude":"own page")+" · SR "+(SR?"yes":"no")+" · uses "+uses;
-mlog("loaded "+envLine());
-$("logCopy").onclick=async()=>{const t=envLine()+"\n"+micLog.join("\n");try{await navigator.clipboard.writeText(t);$("logStatus").textContent="Copied. Paste it to Claude."}catch(e){$("logStatus").textContent="Copy didn't work here; take a screenshot instead."}};
-$("logClear").onclick=()=>{micLog=[];mlog("cleared "+envLine())};
+$("resetMic").onclick=()=>{store.set("uaPos2",{s:st,i:idx});location.reload()};
 render();
 </script>
 </body>
