@@ -220,10 +220,10 @@ const STAGES=[
   ["Украї́на","uk-ra-YI-na","Ukraine","Ї = yee"],
   ["день","den'","day","Ь softens Н"],
   ["сім'я́","sim-YA","family","Apostrophe = clear break + y"],
-  ["кит","kyt","whale","И = i in bit"],
-  ["кіт","kit","cat","І = ee in see"],
-  ["лис","lys","fox","И (short)"],
-  ["ліс","lis","forest","І (ee)"],
+  ["кит","kyt","whale","И = i in bit · tip: if it isn't heard, say «Це кит» (tse kyt)"],
+  ["кіт","kit","cat","І = ee in see · tip: if it isn't heard, say «Це кіт» (tse kit)"],
+  ["лис","lys","fox","И (short) · tip: if it isn't heard, say «Це лис» (tse lys)"],
+  ["ліс","lis","forest","І (ee) · tip: if it isn't heard, say «Це ліс» (tse lis)"],
   ["був","buw","(he) was","Final В sounds like w"],
   ["за́мок","ZA-mok","castle","Stress on 1st syllable"],
   ["замо́к","za-MOK","lock","Same letters — stress changes meaning"]]},
@@ -349,14 +349,14 @@ let rec=null,recActive=false,lastErr="",uses=0;
 function makeRec(){const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
   if(!rec||attempt>0||recActive){if(rec&&recActive){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false}
-  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;const t0=Date.now();
+  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false,sound=false;const t0=Date.now();
   const finish=()=>{if(settled)return;settled=true;clearTimeout(t);recActive=false;
-    const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};out.started=started;out.dur=Date.now()-t0;lastErr=out.err||"";
+    const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};out.started=started;out.sound=sound;out.dur=Date.now()-t0;lastErr=out.err||"";
     // a recognizer that dies without ever starting gets one fresh retry
     if(out.err&&!started&&attempt===0&&out.err!=="not-allowed"&&out.err!=="service-not-allowed"){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
     res(out)};
   r.onstart=()=>{started=true;recActive=true;uses++};
-  r.onaudiostart=()=>{started=true};
+  r.onaudiostart=()=>{started=true};r.onsoundstart=()=>{sound=true};r.onspeechstart=()=>{sound=true};
   r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
       if(R.isFinal)finals=[...R].map(a=>a.transcript);else last=R[0].transcript}
     if(onPartial)onPartial(finals?finals[0]:last)};
@@ -398,7 +398,7 @@ const ERR={
 function showResult(out){const target=L()[idx][0];
   $("result").classList.add("show");
   if(!out||!out.alts||!out.alts.length){$("score").textContent="Didn't catch that";$("lvl").textContent="";$("lvl").style.background="none";
-    const oneWord=plain(target).trim().split(/\s+/).length===1;$("heard").textContent=(ERR[out&&out.err]||ERR["no-speech"])+(oneWord?" Single words are hard for the iPad to catch: say it a little louder and slower, or say it inside a short sentence, e.g. «Я щасли́вий».":"")+"  [mic status: "+((out&&out.err)||"unknown")+", tries "+uses+"]";return 0}
+    const oneWord=plain(target).trim().split(/\s+/).length===1;const w1=plain(target).replace(/[!?.,]/g,"").trim();$("heard").textContent=(out&&out.err==="no-speech"&&out.sound?(oneWord?`I heard you, but the iPad couldn't make out such a short word. Say it inside a sentence: «Це ${w1}» (tse ${L()[idx][1]}, "it's a ${L()[idx][2]}"). Only the word itself is scored.`:"I heard you, but couldn't make out the words. Try again a little slower."):(ERR[out&&out.err]||ERR["no-speech"]))+(oneWord&&!(out&&out.sound)?` Single words are hard for the iPad: say it louder and slower, or inside a sentence, e.g. «Це ${w1}».`:"")+"  [mic status: "+((out&&out.err)||"unknown")+", tries "+uses+"]";return 0}
   const alts=out.alts;let bestAlt=alts[0],s=scoreAlt(target,alts[0]);alts.forEach(a=>{const x=scoreAlt(target,a);if(x>s){s=x;bestAlt=a}});
   const l=toLevel(s);$("score").textContent=Math.round(s*100)+"%";$("lvl").textContent=l+" · "+LVL[l];$("lvl").style.background=LC[l];
   const heardW=new Set(norm(bestAlt).split(" ").map(loose));
@@ -419,7 +419,7 @@ async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.
   const l=showResult(out);
   if(canRefresh&&out){let stuck=false;
     if(out.err){if(["audio-capture","aborted","start","network"].includes(out.err)||!out.started||out.dur<1500)stuck=true;
-      if(out.err==="no-speech"&&++noSpeechRow>=2)stuck=true}else noSpeechRow=0;
+      if(out.err==="no-speech"&&!out.sound&&++noSpeechRow>=2)stuck=true;if(out.sound)noSpeechRow=0}else noSpeechRow=0;
     if(stuck){$("heard").textContent="The iPad's listener got stuck. Giving it a fresh start…";setTimeout(()=>refreshNow("stuck"),1200)}}
   return l}
 
