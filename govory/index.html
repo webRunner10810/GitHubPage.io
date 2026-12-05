@@ -105,7 +105,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her.</div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05e</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -180,6 +180,14 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
     <textarea id="xIn" placeholder="Paste copied phrases here" style="width:100%;min-height:70px;margin-top:10px;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea>
     <div class="row"><button class="btn primary" id="xImp">Import</button></div>
     <div class="status" id="xStatus"></div>
+  </details>
+
+  <details class="card setup" id="diag">
+    <summary>Mic log (for troubleshooting)</summary>
+    <p style="font-size:14px;color:var(--muted);margin:6px 0 8px">After a phrase fails, open this and send Claude a screenshot or tap Copy.</p>
+    <pre id="micLog" style="font-size:13px;line-height:1.45;white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10px;max-height:260px;overflow:auto;margin:0">(empty)</pre>
+    <div class="row"><button class="btn" id="logCopy">Copy log</button><button class="btn" id="logClear">Clear</button></div>
+    <div class="status" id="logStatus"></div>
   </details>
 
   <details class="card setup" id="setup">
@@ -340,6 +348,9 @@ async function speak(text){const t=plain(text);
 
 // ---- recognition
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const APPV="v12-05e";let micLog=[];try{micLog=JSON.parse(sessionStorage.getItem("uaMicLog")||"[]")}catch(e){}
+function mlog(m){const d=new Date();micLog.push(String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0")+"."+String(d.getMilliseconds()).padStart(3,"0").slice(0,1)+" "+m);micLog=micLog.slice(-40);
+  try{sessionStorage.setItem("uaMicLog",JSON.stringify(micLog))}catch(e){}const el=document.getElementById("micLog");if(el)el.textContent=micLog.slice().reverse().join("\n")}
 if(!SR)warn("Speech recognition isn't available in this browser. Use Chrome (Android/desktop) or Safari (iPhone). You can still listen and score yourself with the 1–4 buttons.");
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 if(SR&&inFrame)warn("Heads-up: inside the Claude app, pages usually aren't allowed to use the microphone, so 🎙 Repeat may not hear you. 🔊 Listen and the 1–4 self-rating still work. For automatic scoring, open the app from a normal web address in Safari or Chrome.");
@@ -355,15 +366,15 @@ function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res(
     // a recognizer that dies without ever starting gets one fresh retry
     if(out.err&&!started&&attempt===0&&out.err!=="not-allowed"&&out.err!=="service-not-allowed"){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
     res(out)};
-  r.onstart=()=>{started=true;recActive=true;uses++};
-  r.onaudiostart=()=>{started=true};r.onsoundstart=()=>{sound=true};r.onspeechstart=()=>{sound=true};
+  r.onstart=()=>{started=true;recActive=true;uses++;mlog("start (use "+uses+")")};
+  r.onaudiostart=()=>{started=true;mlog("audio on")};r.onsoundstart=()=>{sound=true;mlog("sound")};r.onspeechstart=()=>{sound=true;mlog("speech")};
   r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
-      if(R.isFinal)finals=[...R].map(a=>a.transcript);else last=R[0].transcript}
+      if(R.isFinal){finals=[...R].map(a=>a.transcript);mlog("final: "+finals[0])}else last=R[0].transcript}
     if(onPartial)onPartial(finals?finals[0]:last)};
-  r.onerror=e=>{err=e.error};
-  r.onend=finish;
+  r.onerror=e=>{err=e.error;mlog("error: "+e.error)};
+  r.onend=()=>{mlog("end");finish()};
   t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000);
-  try{r.start()}catch(e){err="start";finish()}})}
+  mlog("tap -> listen (try "+(attempt+1)+(attempt?", fresh":"")+")");try{r.start()}catch(e){err="start";mlog("start threw: "+(e&&e.name));finish()}})}
 
 function warn(m){const w=$("warn");w.textContent=m;w.classList.add("show")}
 
@@ -409,7 +420,7 @@ function showResult(out){const target=L()[idx][0];
 // ---- self-healing: iPad Safari's recognizer wears out after several uses; a quick reload resets it
 const canRefresh=isIOS&&!inFrame,FRESH_EVERY=4;let noSpeechRow=0;
 const SS={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
-function refreshNow(reason,action){store.set("uaPos2",{s:st,i:idx});SS.set("uaResume",{drill:drilling,action:action||"",slow:$("slow").checked,hide:$("hideRom").checked,reason});location.reload()}
+function refreshNow(reason,action){mlog("refresh: "+reason);store.set("uaPos2",{s:st,i:idx});SS.set("uaResume",{drill:drilling,action:action||"",slow:$("slow").checked,hide:$("hideRom").checked,reason});location.reload()}
 function needsFresh(){return canRefresh&&uses>=FRESH_EVERY}
 async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";
   if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
@@ -531,6 +542,10 @@ $("xImp").onclick=async()=>{let raw=$("xIn").value.trim();if(raw.startsWith("GOV
   $("resume").style.display="block";
   if(rz.action==="repeat"){$("resumeMsg").textContent="Quick fresh start done, so the microphone keeps working. Tap the button, then say the phrase.";$("resumeBtn").textContent="🎙 Tap and speak"}
   $("resumeBtn").onclick=()=>{$("resume").style.display="none";if(rz.drill)$("drill").click();else if(rz.action==="repeat")doRepeat()}})();
+const envLine=()=>APPV+" · "+(isIOS?"iPad/iOS":"other")+" · "+(inFrame?"in Claude":"own page")+" · SR "+(SR?"yes":"no")+" · uses "+uses;
+mlog("loaded "+envLine());
+$("logCopy").onclick=async()=>{const t=envLine()+"\n"+micLog.join("\n");try{await navigator.clipboard.writeText(t);$("logStatus").textContent="Copied. Paste it to Claude."}catch(e){$("logStatus").textContent="Copy didn't work here; take a screenshot instead."}};
+$("logClear").onclick=()=>{micLog=[];mlog("cleared "+envLine())};
 render();
 </script>
 </body>
