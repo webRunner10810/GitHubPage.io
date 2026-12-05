@@ -331,16 +331,26 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!SR)warn("Speech recognition isn't available in this browser. Use Chrome (Android/desktop) or Safari (iPhone). You can still listen and score yourself with the 1–4 buttons.");
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 if(SR&&inFrame)warn("Heads-up: inside the Claude app, pages usually aren't allowed to use the microphone, so 🎙 Repeat may not hear you. 🔊 Listen and the 1–4 self-rating still work. For automatic scoring, open the app from a normal web address in Safari or Chrome.");
-function listen(onPartial){return new Promise(res=>{if(!SR)return res({err:"none"});
-  const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;
-  let finals=null,last="",err=null,settled=false,t=null;
-  const finish=()=>{if(settled)return;settled=true;clearTimeout(t);res(finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"})};
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+// One recognizer, reused: iPad Safari often stops hearing after a few uses when a new one is made every time.
+let rec=null,recActive=false,lastErr="",uses=0;
+function makeRec(){const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
+function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
+  if(!rec||attempt>0||recActive){if(rec&&recActive){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false}
+  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;
+  const finish=()=>{if(settled)return;settled=true;clearTimeout(t);recActive=false;
+    const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};lastErr=out.err||"";
+    // a recognizer that dies without ever starting gets one fresh retry
+    if(out.err&&!started&&attempt===0&&out.err!=="not-allowed"&&out.err!=="service-not-allowed"){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
+    res(out)};
+  r.onstart=()=>{started=true;recActive=true;uses++};
+  r.onaudiostart=()=>{started=true};
   r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
       if(R.isFinal)finals=[...R].map(a=>a.transcript);else last=R[0].transcript}
     if(onPartial)onPartial(finals?finals[0]:last)};
   r.onerror=e=>{err=e.error};
   r.onend=finish;
-  t=setTimeout(()=>{try{r.stop()}catch(e){finish()}},10000);
+  t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000);
   try{r.start()}catch(e){err="start";finish()}})}
 
 function warn(m){const w=$("warn");w.textContent=m;w.classList.add("show")}
@@ -376,7 +386,7 @@ const ERR={
 function showResult(out){const target=L()[idx][0];
   $("result").classList.add("show");
   if(!out||!out.alts||!out.alts.length){$("score").textContent="Didn't catch that";$("lvl").textContent="";$("lvl").style.background="none";
-    $("heard").textContent=ERR[out&&out.err]||ERR["no-speech"];return 0}
+    $("heard").textContent=(ERR[out&&out.err]||ERR["no-speech"])+"  [mic status: "+((out&&out.err)||"unknown")+", tries "+uses+"]";return 0}
   const alts=out.alts;const strict=st===0;let bestAlt=alts[0],s=sim(target,alts[0],strict);alts.forEach(a=>{const x=sim(target,a,strict);if(x>s){s=x;bestAlt=a}});
   const l=toLevel(s);$("score").textContent=Math.round(s*100)+"%";$("lvl").textContent=l+" · "+LVL[l];$("lvl").style.background=LC[l];
   const heardW=new Set(loose(bestAlt).split(" "));
@@ -385,25 +395,29 @@ function showResult(out){const target=L()[idx][0];
   setLevel(l);return l}
 
 async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";
-  if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window)speechSynthesis.cancel();
+  if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
   $("result").classList.add("show");$("score").textContent="Listening…";$("lvl").textContent="";$("lvl").style.background="none";$("heard").textContent="Say the phrase now.";
   const out=await listen(t=>{if(t)$("heard").textContent="Hearing: “"+t+"”"});
   b.classList.remove("listening");b.textContent="🎙 Repeat";await wait(350);busy=false;return showResult(out)}
 
 $("play").onclick=()=>speak(L()[idx][0]);
-$("rec").onclick=()=>doRepeat();
+$("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(r)}else doRepeat()};
 $("next").onclick=()=>{stopDrill();idx=(idx+1)%L().length;render()};
 $("prev").onclick=()=>{stopDrill();idx=(idx-1+L().length)%L().length;render()};
 $("hideRom").onchange=()=>$("card").classList.toggle("hide",$("hideRom").checked);
 $("self").querySelectorAll("button").forEach(b=>b.onclick=()=>{setLevel(+b.dataset.l);$("score").textContent="Self-rated";$("lvl").textContent=b.dataset.l+" · "+LVL[b.dataset.l];$("lvl").style.background=LC[b.dataset.l]});
 
-function stopDrill(){drilling=false;$("drill").textContent="▶ Auto drill"}
+let tapWaiter=null;
+function askRepeat(){if(!isIOS)return doRepeat();
+  const b=$("rec");b.textContent="🎙 Tap to answer";b.classList.add("listening");
+  return new Promise(res=>{tapWaiter=res})}
+function stopDrill(){if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");$("rec").textContent="🎙 Repeat";r(0)}drilling=false;$("drill").textContent="▶ Auto drill"}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 $("drill").onclick=async()=>{if(drilling)return stopDrill();drilling=true;$("drill").textContent="■ Stop";
   while(drilling){const target=L()[idx][0];
-    await speak(target);if(!drilling)break;await wait(500);
-    const l=await doRepeat();if(!drilling)break;
-    if(l<3){await wait(1200);if(!drilling)break;await speak(target);await wait(300);if(!drilling)break;await doRepeat()}
+    await speak(target);if(!drilling)break;await wait(700);
+    const l=await askRepeat();if(!drilling)break;
+    if(l<3){await wait(1200);if(!drilling)break;await speak(target);await wait(700);if(!drilling)break;await askRepeat()}
     await wait(1800);if(!drilling)break;
     idx=(idx+1)%L().length;render()}};
 // ---- custom phrases: translate with Claude, store per person
