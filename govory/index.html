@@ -26,6 +26,7 @@ main{max-width:640px;margin:0 auto;padding:0 16px 40px}
 .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:12px}
 .num{font-size:12px;color:var(--muted)}
+.letter{display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:64px;padding:0 14px;border-radius:14px;background:var(--blue);color:#fff;font-size:34px;font-weight:700;margin-top:8px}
 .uk{font-size:28px;font-weight:650;line-height:1.25;margin:8px 0 6px}
 .rom{font-size:16px;color:var(--blue);margin-bottom:6px;letter-spacing:.2px}
 .en{font-size:16px}
@@ -77,6 +78,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 .setup ol{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.5}
 .setup li{margin-bottom:8px}
 @media (min-width:700px){
+  .letter{min-width:92px;height:92px;font-size:50px;border-radius:18px}
   header,main{max-width:1180px;padding-left:28px;padding-right:28px}
   h1{font-size:26px}.sub{font-size:15px}
   .tabs{flex-wrap:wrap;overflow:visible}
@@ -105,7 +107,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05g</span></div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05h</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -115,6 +117,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
   <div class="grid">
   <div class="card" id="card">
     <div class="num" id="num"></div>
+    <div class="letter" id="letter" style="display:none"></div>
     <div class="uk" id="uk"></div>
     <div class="rom" id="rom"></div>
     <div class="en" id="en"></div>
@@ -200,27 +203,59 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 
 <script>
 const STAGES=[
- {name:"0 · Sounds",goal:"Master the letters English speakers miss",p:[
-  ["ма́ма","MA-ma","mom","А = a in father"],
-  ["до́бре","DOB-re","good","О stays a full o, never “uh”"],
-  ["моло́ко","mo-lo-KO","milk","Every О is round — no vowel reduction"],
-  ["га́рна","HAR-na","beautiful","Г = soft, hummed h — never g"],
-  ["Го́род","HO-rod","garden (vegetable)","Г again: HO, not GO"],
-  ["хо́чеш","KHO-chesh","you want","Х = kh, like Scottish “loch”"],
-  ["ра́нок","RA-nok","morning","Р = tapped/rolled r"],
-  ["щасли́вий","shchas-LY-vyi","happy","Щ = shch, “fresh cheese”"],
-  ["цілу́ю","tsi-LU-yu","I kiss","Ц = ts in cats"],
-  ["ї́жа","YI-zha","food","Ї = yee; Ж = s in measure"],
-  ["Украї́на","uk-ra-YI-na","Ukraine","Ї = yee"],
-  ["день","den'","day","Ь softens Н"],
-  ["сім'я́","sim-YA","family","Apostrophe = clear break + y"],
-  ["кит","kyt","whale","И = i in bit · tip: if it isn't heard, say «Це кит» (tse kyt)"],
-  ["кіт","kit","cat","І = ee in see · tip: if it isn't heard, say «Це кіт» (tse kit)"],
-  ["лис","lys","fox","И (short) · tip: if it isn't heard, say «Це лис» (tse lys)"],
-  ["ліс","lis","forest","І (ee) · tip: if it isn't heard, say «Це ліс» (tse lis)"],
-  ["був","buw","(he) was","Final В sounds like w"],
-  ["за́мок","ZA-mok","castle","Stress on 1st syllable"],
-  ["замо́к","za-MOK","lock","Same letters — stress changes meaning"]]},
+ {name:"0 · Sounds",goal:"Alphabet, two-letter sounds and gliding vowels",p:[
+  ["ма́ма","MA-ma","mom","Alphabet 1/37 · a as in father",null,"А а"],
+  ["брат","brat","brother","Alphabet 2/37 · b as in boy",null,"Б б"],
+  ["вода́","vo-DA","water","Alphabet 3/37 · v as in vote; like w at the end of a word",null,"В в"],
+  ["га́рна","HAR-na","beautiful","Alphabet 4/37 · soft, hummed h, never g",null,"Г г"],
+  ["ґа́нок","GA-nok","porch","Alphabet 5/37 · hard g as in go (rare letter)",null,"Ґ ґ"],
+  ["дім","dim","home","Alphabet 6/37 · d with the tongue on the teeth",null,"Д д"],
+  ["ве́чір","VE-chir","evening","Alphabet 7/37 · e as in bet, never ee",null,"Е е"],
+  ["Євро́па","ye-VRO-pa","Europe","Alphabet 8/37 · ye as in yes",null,"Є є"],
+  ["жа́рко","ZHAR-ko","hot","Alphabet 9/37 · s as in measure (zh)",null,"Ж ж"],
+  ["зима́","zy-MA","winter","Alphabet 10/37 · z as in zoo",null,"З з"],
+  ["ти́ша","TY-sha","silence","Alphabet 11/37 · i as in bit, a little deeper",null,"И и"],
+  ["ліс","lis","forest","Alphabet 12/37 · ee as in see",null,"І і"],
+  ["ї́жа","YI-zha","food","Alphabet 13/37 · yee as in yeast",null,"Ї ї"],
+  ["йо́гурт","YO-hurt","yogurt","Alphabet 14/37 · y as in yes / boy",null,"Й й"],
+  ["ка́ва","KA-va","coffee","Alphabet 15/37 · k with no puff of air",null,"К к"],
+  ["ла́мпа","LAM-pa","lamp","Alphabet 16/37 · l as in full",null,"Л л"],
+  ["мо́ре","MO-re","sea","Alphabet 17/37 · m as in mom",null,"М м"],
+  ["ніч","nich","night","Alphabet 18/37 · n as in no",null,"Н н"],
+  ["до́бре","DOB-re","good","Alphabet 19/37 · o as in more, always round",null,"О о"],
+  ["парк","park","park","Alphabet 20/37 · p with no puff of air",null,"П п"],
+  ["ра́нок","RA-nok","morning","Alphabet 21/37 · tapped or rolled r",null,"Р р"],
+  ["сестра́","ses-TRA","sister","Alphabet 22/37 · s as in sun",null,"С с"],
+  ["та́то","TA-to","dad","Alphabet 23/37 · t, tongue on teeth, no puff",null,"Т т"],
+  ["ду́же","DU-zhe","very","Alphabet 24/37 · oo as in food",null,"У у"],
+  ["фо́то","FO-to","photo","Alphabet 25/37 · f as in fun",null,"Ф ф"],
+  ["хліб","khlib","bread","Alphabet 26/37 · kh, like Scottish loch",null,"Х х"],
+  ["цу́кор","TSU-kor","sugar","Alphabet 27/37 · ts as in cats",null,"Ц ц"],
+  ["чита́ти","chy-TA-ty","to read","Alphabet 28/37 · ch as in church",null,"Ч ч"],
+  ["шко́ла","SHKO-la","school","Alphabet 29/37 · sh as in shop",null,"Ш ш"],
+  ["щасли́вий","shchas-LY-vyi","happy","Alphabet 30/37 · shch, as in fresh cheese",null,"Щ щ"],
+  ["сіль","sil'","salt","Alphabet 31/37 · soft sign: no sound, softens the letter before",null,"Ь ь"],
+  ["юна́к","yu-NAK","young man","Alphabet 32/37 · yu as in you",null,"Ю ю"],
+  ["я́блуко","YA-blu-ko","apple","Alphabet 33/37 · ya as in yard",null,"Я я"],
+  ["джерело́","dzhe-re-LO","spring (of water)","Alphabet 34/37 · two letters, one sound: j as in jam",null,"Дж"],
+  ["дзві́нок","DZVI-nok","phone call","Alphabet 35/37 · two letters, one sound: dz as in adze",null,"Дз"],
+  ["сім'я́","sim-YA","family","Alphabet 36/37 · apostrophe: a clean break, then y",null,"’"],
+  ["земля́","zem-LIA","earth","Alphabet 37/37 · soft consonant: л + я, tongue raised",null,"ля"],
+  ["чай","chai","tea","Gliding vowels 1/9 · ай = eye",null,"ай"],
+  ["хоке́й","kho-KEI","hockey","Gliding vowels 2/9 · ей = ay as in day",null,"ей"],
+  ["спокі́й","spo-KIY","calm","Gliding vowels 3/9 · ій = ee + y",null,"ій"],
+  ["геро́й","he-ROI","hero","Gliding vowels 4/9 · ой = oy as in boy",null,"ой"],
+  ["чу́йний","CHUI-nyi","caring","Gliding vowels 5/9 · уй = oo + y (ooey)",null,"уй"],
+  ["до́брий","DOB-ryi","kind, good","Gliding vowels 6/9 · ий = short i + y",null,"ий"],
+  ["ла́вка","LAW-ka","bench","Gliding vowels 7/9 · ав = ow as in cow (в glides to w)",null,"ав"],
+  ["Ки́їв","KY-yiw","Kyiv","Gliding vowels 8/9 · ів = ee + w",null,"ів"],
+  ["був","buw","(he) was","Gliding vowels 9/9 · ув = oo + w",null,"ув"],
+  ["кит","kyt","whale","Sound pairs 1/6 · И: short i as in bit · tip: if it isn't heard, say «Це кит» (tse kyt)",null,"И"],
+  ["кіт","kit","cat","Sound pairs 2/6 · І: ee as in see · tip: if it isn't heard, say «Це кіт» (tse kit)",null,"І"],
+  ["лис","lys","fox","Sound pairs 3/6 · И: short i · tip: say «Це лис» (tse lys) if needed",null,"И"],
+  ["ліс","lis","forest","Sound pairs 4/6 · І: ee · tip: say «Це ліс» (tse lis) if needed",null,"І"],
+  ["за́мок","ZA-mok","castle","Sound pairs 5/6 · stress on the first syllable",null,"ЗА́"],
+  ["замо́к","za-MOK","lock","Sound pairs 6/6 · same letters, stress moved: a different word",null,"О́"]]},
  {name:"1 · Greetings",goal:"Open and close every conversation",p:[
   ["Приві́т!","pry-VIT","Hi!"],
   ["До́брого ра́нку!","DOB-ro-ho RAN-ku","Good morning!"],
@@ -298,6 +333,7 @@ const STAGES=[
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
+try{if(!store.get("uaSounds2",false)){Object.keys(best).forEach(k=>{if(k.startsWith("0-"))delete best[k]});store.set("uaBest2",best);store.set("uaSounds2",true)}}catch(e){}
 let custom=store.get("uaCustom",[]); // [{id,stage,uk,rom,en,note}]
 const L=(s=st)=>STAGES[s].p.concat(custom.filter(c=>c.stage===s).map(c=>[c.uk,c.rom,c.en,c.note||"",c.id]));
 const key=i=>{const p=L()[i];return p&&p[4]?"c-"+p[4]:st+"-"+i}; // key "s-i" -> level
@@ -365,7 +401,7 @@ function renderTabs(){$("tabs").innerHTML=STAGES.map((s,i)=>`<button class="${i=
   $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{stopDrill();st=+b.dataset.s;idx=0;render()})}
 function render(){const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx];renderTabs();
   $("num").innerHTML="";$("num").append(`Phrase ${st}.${idx+1} of ${P.length}`);if(p[4]){const sp=document.createElement("span");sp.className="star";sp.textContent="  ★ yours";const rm=document.createElement("button");rm.className="mini";rm.textContent="Remove";rm.onclick=()=>removeCustom(p[4]);$("num").append(sp,rm)}
-  $("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
+  const lt=$("letter");if(p[5]){lt.textContent=p[5];lt.style.display="inline-flex"}else lt.style.display="none";$("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
   $("card").classList.toggle("hide",$("hideRom").checked);
   $("result").classList.remove("show");
   const lv=P.map((_,i)=>best[key(i)]||0),pass=lv.filter(l=>l>=3).length;
