@@ -105,7 +105,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05e</span></div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05f</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -196,7 +196,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <li><b>Ukrainian voice:</b> Settings → Accessibility → Spoken Content → Voices → Ukrainian → download <b>Lesya (Enhanced)</b>.</li>
       <li><b>Dictation on:</b> Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>.</li>
       <li><b>Let Safari listen:</b> Settings → Privacy &amp; Security → Speech Recognition and Microphone → allow <b>Safari</b>.</li>
-      <li><b>Stop repeat mic prompts:</b> in Safari tap the <b>aA</b> (or page menu) button in the address bar → Website Settings → Microphone → <b>Allow</b>. The app refreshes itself every few phrases, and this keeps Safari from asking each time.</li>
+      <li><b>Stop repeat mic prompts:</b> in Safari tap the <b>aA</b> (or page menu) button in the address bar → Website Settings → Microphone → <b>Allow</b>. Then Safari stops asking every time you open the app or use 🔄 Reset microphone.</li>
       <li><b>Open in Safari</b> from a web address (not inside the Claude app, which blocks the microphone). Tap Share → <b>Add to Home Screen</b> for a one-tap icon; if the mic stops working from the icon, use the Safari tab.</li>
       <li>Use headphones with a mic, or keep the iPad 30–40 cm (about a foot) away, so the app doesn't hear its own voice.</li>
       <li>If the voice turns quiet after you speak (an iPadOS quirk), tap 🔊 Listen once more or toggle the volume.</li>
@@ -348,7 +348,7 @@ async function speak(text){const t=plain(text);
 
 // ---- recognition
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const APPV="v12-05e";let micLog=[];try{micLog=JSON.parse(sessionStorage.getItem("uaMicLog")||"[]")}catch(e){}
+const APPV="v12-05f";let micLog=[];try{micLog=JSON.parse(sessionStorage.getItem("uaMicLog")||"[]")}catch(e){}
 function mlog(m){const d=new Date();micLog.push(String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0")+"."+String(d.getMilliseconds()).padStart(3,"0").slice(0,1)+" "+m);micLog=micLog.slice(-40);
   try{sessionStorage.setItem("uaMicLog",JSON.stringify(micLog))}catch(e){}const el=document.getElementById("micLog");if(el)el.textContent=micLog.slice().reverse().join("\n")}
 if(!SR)warn("Speech recognition isn't available in this browser. Use Chrome (Android/desktop) or Safari (iPhone). You can still listen and score yourself with the 1–4 buttons.");
@@ -364,16 +364,16 @@ function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res(
   const finish=()=>{if(settled)return;settled=true;clearTimeout(t);recActive=false;
     const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};out.started=started;out.sound=sound;out.dur=Date.now()-t0;lastErr=out.err||"";
     // a recognizer that dies without ever starting gets one fresh retry
-    if(out.err&&!started&&attempt===0&&out.err!=="not-allowed"&&out.err!=="service-not-allowed"){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
+    if(out.err&&!started&&attempt===0&&out.dur<3000&&!["not-allowed","service-not-allowed","aborted"].includes(out.err)){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
     res(out)};
   r.onstart=()=>{started=true;recActive=true;uses++;mlog("start (use "+uses+")")};
-  r.onaudiostart=()=>{started=true;mlog("audio on")};r.onsoundstart=()=>{sound=true;mlog("sound")};r.onspeechstart=()=>{sound=true;mlog("speech")};
+  r.onaudiostart=()=>{started=true;mlog("audio on");clearTimeout(t);t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000)};r.onsoundstart=()=>{sound=true;mlog("sound")};r.onspeechstart=()=>{sound=true;mlog("speech")};
   r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
       if(R.isFinal){finals=[...R].map(a=>a.transcript);mlog("final: "+finals[0])}else last=R[0].transcript}
     if(onPartial)onPartial(finals?finals[0]:last)};
   r.onerror=e=>{err=e.error;mlog("error: "+e.error)};
   r.onend=()=>{mlog("end");finish()};
-  t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000);
+  t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},45000);
   mlog("tap -> listen (try "+(attempt+1)+(attempt?", fresh":"")+")");try{r.start()}catch(e){err="start";mlog("start threw: "+(e&&e.name));finish()}})}
 
 function warn(m){const w=$("warn");w.textContent=m;w.classList.add("show")}
@@ -418,25 +418,25 @@ function showResult(out){const target=L()[idx][0];
   setLevel(l);return l}
 
 // ---- self-healing: iPad Safari's recognizer wears out after several uses; a quick reload resets it
-const canRefresh=isIOS&&!inFrame,FRESH_EVERY=4;let noSpeechRow=0;
+const canRefresh=isIOS&&!inFrame;let okCount=0;
 const SS={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
 function refreshNow(reason,action){mlog("refresh: "+reason);store.set("uaPos2",{s:st,i:idx});SS.set("uaResume",{drill:drilling,action:action||"",slow:$("slow").checked,hide:$("hideRom").checked,reason});location.reload()}
-function needsFresh(){return canRefresh&&uses>=FRESH_EVERY}
 async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";
   if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
   $("result").classList.add("show");$("score").textContent="Listening…";$("lvl").textContent="";$("lvl").style.background="none";$("heard").textContent="Say the phrase now.";
   const out=await listen(t=>{if(t)$("heard").textContent="Hearing: “"+t+"”"});
   b.classList.remove("listening");b.textContent="🎙 Repeat";await wait(350);busy=false;
   const l=showResult(out);
-  if(canRefresh&&out){let stuck=false;
-    if(out.err){if(["audio-capture","aborted","start","network"].includes(out.err)||!out.started||out.dur<1500)stuck=true;
-      if(out.err==="no-speech"&&!out.sound&&++noSpeechRow>=2)stuck=true;if(out.sound)noSpeechRow=0}else noSpeechRow=0;
-    if(stuck){$("heard").textContent="The iPad's listener got stuck. Giving it a fresh start…";setTimeout(()=>refreshNow("stuck"),1200)}}
+  if(out&&out.alts)okCount++;
+  // offer a manual reset only when the listener worked earlier and now fails
+  if(out&&out.err&&canRefresh&&okCount>0&&!["not-allowed","service-not-allowed"].includes(out.err)){
+    const rb=document.createElement("button");rb.className="btn";rb.style.marginTop="10px";rb.style.width="100%";rb.textContent="🔄 Reset microphone (reloads the page)";
+    rb.onclick=()=>refreshNow("manual","repeat");$("heard").append(document.createElement("br"),rb)}
   return l}
 
 $("play").onclick=()=>speak(L()[idx][0]);
-$("rec").onclick=()=>{if(!busy&&needsFresh()){refreshNow("fresh",drilling?"":"repeat");return}if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(r)}else doRepeat()};
-$("next").onclick=()=>{stopDrill();idx=(idx+1)%L().length;if(needsFresh())return refreshNow("fresh");render()};
+$("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(r)}else doRepeat()};
+$("next").onclick=()=>{stopDrill();idx=(idx+1)%L().length;render()};
 $("prev").onclick=()=>{stopDrill();idx=(idx-1+L().length)%L().length;render()};
 $("hideRom").onchange=()=>$("card").classList.toggle("hide",$("hideRom").checked);
 $("self").querySelectorAll("button").forEach(b=>b.onclick=()=>{setLevel(+b.dataset.l);$("score").textContent="Self-rated";$("lvl").textContent=b.dataset.l+" · "+LVL[b.dataset.l];$("lvl").style.background=LC[b.dataset.l]});
@@ -453,7 +453,7 @@ $("drill").onclick=async()=>{if(drilling)return stopDrill();drilling=true;$("dri
     const l=await askRepeat();if(!drilling)break;
     if(l<3){await wait(1200);if(!drilling)break;await speak(target);await wait(700);if(!drilling)break;await askRepeat()}
     await wait(1800);if(!drilling)break;
-    idx=(idx+1)%L().length;if(needsFresh()){refreshNow("fresh");return}render()}};
+    idx=(idx+1)%L().length;render()}};
 // ---- custom phrases: translate with Claude, store per person
 let db=null,uid=null,sample=null,draft=null;
 const STAGE_HELP=["0 Sounds: a single word for pronunciation practice","1 Greetings: hellos, goodbyes, thanks, everyday warmth","2 About me: introducing himself, his job, survival phrases like 'repeat please'","3 Ask her: questions he asks her about her life","4 My story: statements about his past, family, history, told in past tense","5 Feelings: affection, compliments, romance"];
