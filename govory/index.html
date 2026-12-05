@@ -188,6 +188,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <li><b>Ukrainian voice:</b> Settings → Accessibility → Spoken Content → Voices → Ukrainian → download <b>Lesya (Enhanced)</b>.</li>
       <li><b>Dictation on:</b> Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>.</li>
       <li><b>Let Safari listen:</b> Settings → Privacy &amp; Security → Speech Recognition and Microphone → allow <b>Safari</b>.</li>
+      <li><b>Stop repeat mic prompts:</b> in Safari tap the <b>aA</b> (or page menu) button in the address bar → Website Settings → Microphone → <b>Allow</b>. The app refreshes itself every few phrases, and this keeps Safari from asking each time.</li>
       <li><b>Open in Safari</b> from a web address (not inside the Claude app, which blocks the microphone). Tap Share → <b>Add to Home Screen</b> for a one-tap icon; if the mic stops working from the icon, use the Safari tab.</li>
       <li>Use headphones with a mic, or keep the iPad 30–40 cm (about a foot) away, so the app doesn't hear its own voice.</li>
       <li>If the voice turns quiet after you speak (an iPadOS quirk), tap 🔊 Listen once more or toggle the volume.</li>
@@ -196,6 +197,12 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
   </div>
   </div>
 </main>
+<div id="resume" style="display:none;position:fixed;left:0;right:0;bottom:0;padding:16px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.12);z-index:10">
+  <div style="max-width:1180px;margin:0 auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <div style="flex:1 1 260px;font-size:16px" id="resumeMsg">Fresh start done, so the microphone keeps working.</div>
+    <button class="btn primary" id="resumeBtn" style="flex:0 0 auto;padding:14px 28px">▶ Continue</button>
+  </div>
+</div>
 
 <script>
 const STAGES=[
@@ -337,9 +344,9 @@ let rec=null,recActive=false,lastErr="",uses=0;
 function makeRec(){const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
   if(!rec||attempt>0||recActive){if(rec&&recActive){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false}
-  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;
+  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;const t0=Date.now();
   const finish=()=>{if(settled)return;settled=true;clearTimeout(t);recActive=false;
-    const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};lastErr=out.err||"";
+    const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};out.started=started;out.dur=Date.now()-t0;lastErr=out.err||"";
     // a recognizer that dies without ever starting gets one fresh retry
     if(out.err&&!started&&attempt===0&&out.err!=="not-allowed"&&out.err!=="service-not-allowed"){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
     res(out)};
@@ -394,15 +401,26 @@ function showResult(out){const target=L()[idx][0];
   $("heard").innerHTML=`Heard: “${esc(bestAlt)}”<br>Target: ${marked}`;
   setLevel(l);return l}
 
+// ---- self-healing: iPad Safari's recognizer wears out after several uses; a quick reload resets it
+const canRefresh=isIOS&&!inFrame,FRESH_EVERY=5;let noSpeechRow=0;
+const SS={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
+function refreshNow(reason){store.set("uaPos2",{s:st,i:idx});SS.set("uaResume",{drill:drilling,slow:$("slow").checked,hide:$("hideRom").checked,reason});location.reload()}
+function needsFresh(){return canRefresh&&uses>=FRESH_EVERY}
 async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";
   if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
   $("result").classList.add("show");$("score").textContent="Listening…";$("lvl").textContent="";$("lvl").style.background="none";$("heard").textContent="Say the phrase now.";
   const out=await listen(t=>{if(t)$("heard").textContent="Hearing: “"+t+"”"});
-  b.classList.remove("listening");b.textContent="🎙 Repeat";await wait(350);busy=false;return showResult(out)}
+  b.classList.remove("listening");b.textContent="🎙 Repeat";await wait(350);busy=false;
+  const l=showResult(out);
+  if(canRefresh&&out){let stuck=false;
+    if(out.err){if(["audio-capture","aborted","start","network"].includes(out.err)||!out.started||out.dur<1500)stuck=true;
+      if(out.err==="no-speech"&&++noSpeechRow>=2)stuck=true}else noSpeechRow=0;
+    if(stuck){$("heard").textContent="The iPad's listener got stuck. Giving it a fresh start…";setTimeout(()=>refreshNow("stuck"),1200)}}
+  return l}
 
 $("play").onclick=()=>speak(L()[idx][0]);
 $("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(r)}else doRepeat()};
-$("next").onclick=()=>{stopDrill();idx=(idx+1)%L().length;render()};
+$("next").onclick=()=>{stopDrill();idx=(idx+1)%L().length;if(needsFresh())return refreshNow("fresh");render()};
 $("prev").onclick=()=>{stopDrill();idx=(idx-1+L().length)%L().length;render()};
 $("hideRom").onchange=()=>$("card").classList.toggle("hide",$("hideRom").checked);
 $("self").querySelectorAll("button").forEach(b=>b.onclick=()=>{setLevel(+b.dataset.l);$("score").textContent="Self-rated";$("lvl").textContent=b.dataset.l+" · "+LVL[b.dataset.l];$("lvl").style.background=LC[b.dataset.l]});
@@ -419,7 +437,7 @@ $("drill").onclick=async()=>{if(drilling)return stopDrill();drilling=true;$("dri
     const l=await askRepeat();if(!drilling)break;
     if(l<3){await wait(1200);if(!drilling)break;await speak(target);await wait(700);if(!drilling)break;await askRepeat()}
     await wait(1800);if(!drilling)break;
-    idx=(idx+1)%L().length;render()}};
+    idx=(idx+1)%L().length;if(needsFresh()){refreshNow("fresh");return}render()}};
 // ---- custom phrases: translate with Claude, store per person
 let db=null,uid=null,sample=null,draft=null;
 const STAGE_HELP=["0 Sounds: a single word for pronunciation practice","1 Greetings: hellos, goodbyes, thanks, everyday warmth","2 About me: introducing himself, his job, survival phrases like 'repeat please'","3 Ask her: questions he asks her about her life","4 My story: statements about his past, family, history, told in past tense","5 Feelings: affection, compliments, romance"];
@@ -502,6 +520,11 @@ $("xImp").onclick=async()=>{let raw=$("xIn").value.trim();if(raw.startsWith("GOV
     const item={id,stage:c.stage,uk:String(c.uk).slice(0,300),rom:String(c.rom||"").slice(0,300),en:String(c.en||"").slice(0,300),note:String(c.note||"").slice(0,160)};
     custom.push(item);have.add(id);n++;await persist(item)}
   saveLocal();render();$("xIn").value="";$("xStatus").textContent=`Imported ${n} new phrase(s).`};
+(()=>{const rz=SS.get("uaResume");if(!rz)return;SS.del("uaResume");
+  $("slow").checked=!!rz.slow;$("hideRom").checked=!!rz.hide;
+  $("resumeMsg").textContent=rz.reason==="stuck"?"The listener is reset. Tap Continue and try that phrase again.":"Quick fresh start done, so the microphone keeps working. Tap Continue.";
+  $("resume").style.display="block";
+  $("resumeBtn").onclick=()=>{$("resume").style.display="none";if(rz.drill)$("drill").click()}})();
 render();
 </script>
 </body>
