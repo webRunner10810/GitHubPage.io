@@ -39,10 +39,6 @@ main{max-width:640px;margin:0 auto;padding:0 16px 40px}
 .btn.listening{animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.6}}
 .btn:disabled{opacity:.45}
-.dict{margin-top:14px;padding:12px;border:1px dashed var(--blue);border-radius:12px}
-.dict label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
-.dict input{width:100%;font:18px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
-@media (min-width:700px){.dict input{font-size:22px;padding:14px}.dict label{font-size:15px}}
 .result{margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);font-size:14px;display:none}
 .result.show{display:block}
 .score{font-size:22px;font-weight:700}
@@ -111,7 +107,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05j</span></div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05k</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -137,10 +133,6 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <button class="btn" id="next">Next →</button>
     </div>
 
-    <div class="dict">
-      <label for="dictIn">⌨️ Or answer with the keyboard microphone: tap the box, tap 🎙 on the iPad keyboard, say the phrase, then tap Done.</label>
-      <input id="dictIn" type="text" lang="uk" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Tap here, then the keyboard 🎙">
-    </div>
     <div class="result" id="result">
       <div><span class="score" id="score"></span><span class="lvl" id="lvl"></span></div>
       <div class="heard" id="heard"></div>
@@ -201,7 +193,6 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <li><b>Dictation on:</b> Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>.</li>
       <li><b>Let Safari listen:</b> Settings → Privacy &amp; Security → Speech Recognition and Microphone → allow <b>Safari</b>.</li>
       <li><b>Stop the microphone pop-up:</b> Settings → Apps → Safari → Microphone → <b>Allow</b> (on older iPadOS: Settings → Safari → Microphone). Also Settings → Privacy &amp; Security → Speech Recognition → <b>Safari on</b>.</li>
-      <li><b>Keyboard microphone in Ukrainian:</b> Settings → General → Keyboard → Keyboards → Add New Keyboard → <b>Ukrainian</b>, and turn on <b>Enable Dictation</b>. In the app, tap the box, switch to the Ukrainian keyboard with the 🌐 key, then tap 🎙.</li>
       <li><b>Open in Safari</b> from a web address (not inside the Claude app, which blocks the microphone). Tap Share → <b>Add to Home Screen</b> for a one-tap icon; if the mic stops working from the icon, use the Safari tab.</li>
       <li>Use headphones with a mic, or keep the iPad 30–40 cm (about a foot) away, so the app doesn't hear its own voice.</li>
       <li>If the voice turns quiet after you speak (an iPadOS quirk), tap 🔊 Listen once more or toggle the volume.</li>
@@ -412,7 +403,7 @@ function renderTabs(){$("tabs").innerHTML=STAGES.map((s,i)=>`<button class="${i=
   $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{stopDrill();st=+b.dataset.s;idx=0;render()})}
 function render(){const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx];renderTabs();
   $("num").innerHTML="";$("num").append(`Phrase ${st}.${idx+1} of ${P.length}`);if(p[4]){const sp=document.createElement("span");sp.className="star";sp.textContent="  ★ yours";const rm=document.createElement("button");rm.className="mini";rm.textContent="Remove";rm.onclick=()=>removeCustom(p[4]);$("num").append(sp,rm)}
-  const lt=$("letter");if(p[5]){lt.textContent=p[5];lt.style.display="inline-flex"}else lt.style.display="none";{const di=document.getElementById("dictIn");if(di&&document.activeElement!==di){di.value="";lastDict=""}}$("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
+  const lt=$("letter");if(p[5]){lt.textContent=p[5];lt.style.display="inline-flex"}else lt.style.display="none";$("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
   $("card").classList.toggle("hide",$("hideRom").checked);
   $("result").classList.remove("show");
   const lv=P.map((_,i)=>best[key(i)]||0),pass=lv.filter(l=>l>=3).length;
@@ -555,12 +546,6 @@ $("xImp").onclick=async()=>{let raw=$("xIn").value.trim();if(raw.startsWith("GOV
     custom.push(item);have.add(id);n++;await persist(item)}
   saveLocal();render();$("xIn").value="";$("xStatus").textContent=`Imported ${n} new phrase(s).`};
 $("resetMic").onclick=()=>{store.set("uaPos2",{s:st,i:idx});location.reload()};
-var dictTimer=null,lastDict="";
-function scoreDict(){clearTimeout(dictTimer);const v=$("dictIn").value.trim();if(!v||v===lastDict)return;lastDict=v;showResult({alts:[v]})}
-$("dictIn").addEventListener("input",()=>{clearTimeout(dictTimer);dictTimer=setTimeout(scoreDict,1800)});
-$("dictIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();scoreDict();$("dictIn").blur()}});
-$("dictIn").addEventListener("blur",scoreDict);
-$("dictIn").addEventListener("focus",()=>{$("dictIn").value="";lastDict=""});
 render();
 </script>
 </body>
