@@ -39,6 +39,16 @@ main{max-width:640px;margin:0 auto;padding:0 16px 40px}
 .btn.listening{animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.6}}
 .btn:disabled{opacity:.45}
+.timer{margin-top:16px;padding:10px 12px;border-radius:12px;background:var(--bg)}
+.tlabel{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}
+.tlabel span:last-child{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.tbar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:8px}
+.tbar i{display:block;height:100%;width:0;background:var(--muted);border-radius:5px}
+.timer.wait .tbar i{width:100%;background:var(--mid);animation:pulse 1s infinite}
+.timer.listen{box-shadow:inset 0 0 0 2px var(--bad)}.timer.listen .tbar i{background:var(--bad)}
+.timer.grade .tbar i{width:100%;background:var(--blue);animation:pulse .8s infinite}
+.timer.done .tbar i{width:100%;background:var(--good)}
+@media (min-width:700px){.tlabel{font-size:17px}.tbar{height:14px;border-radius:7px}.timer{padding:12px 16px}}
 .result{margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);font-size:14px;display:none}
 .result.show{display:block}
 .score{font-size:22px;font-weight:700}
@@ -107,7 +117,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05l</span></div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05m</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -123,6 +133,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
     <div class="en" id="en"></div>
     <div class="note" id="note"></div>
 
+    <div class="timer" id="timer"><div class="tlabel"><span id="tLabel">🎙 Ready</span><span id="tRight">Tap Repeat, then speak</span></div><div class="tbar"><i id="tBar"></i></div></div>
     <div class="row">
       <button class="btn primary" id="play">🔊 Listen</button>
       <button class="btn rec" id="rec">🎙 Repeat</button>
@@ -331,7 +342,7 @@ const STAGES=[
   ["Я коха́ю тебе́.","ya ko-KHA-yu te-BE","I love you (romantic).","Save it for when it's true"]]}
 ];
 
-const APPV="v12-05l";
+const APPV="v12-05m";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
@@ -396,23 +407,34 @@ if(SR&&inFrame)warn("Heads-up: inside the Claude app, pages usually aren't allow
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 // One recognizer, reused: iPad Safari often stops hearing after a few uses when a new one is made every time.
 let rec=null,recActive=false,recDirty=false,lastErr="",uses=0,cancelled=false;
+// ---- listening timer: shows when to speak, how long is left, and when grading is done
+let tTick=null,tEnd=0;
+function tSet(cls,label,right){const el=$("timer");el.className="timer"+(cls?" "+cls:"");$("tLabel").textContent=label;$("tRight").textContent=right||""}
+function tStop(){clearInterval(tTick);tTick=null;const b=$("tBar");b.style.transition="none";b.style.width=""}
+function timerIdle(){tStop();tSet("","🎙 Ready","Tap Repeat, then speak")}
+function timerWaiting(){tStop();tSet("wait","⏳ Starting the microphone…","allow it if asked")}
+function timerListen(ms){tStop();tEnd=Date.now()+ms;tSet("listen","🔴 Listening: speak now",Math.ceil(ms/1000)+" s left");
+  const b=$("tBar");b.style.transition="none";b.style.width="100%";void b.offsetWidth;b.style.transition="width "+ms+"ms linear";b.style.width="0%";
+  tTick=setInterval(()=>{const left=Math.max(0,tEnd-Date.now());$("tRight").textContent=Math.ceil(left/1000)+" s left";if(!left)clearInterval(tTick)},200)}
+function timerGrading(){tStop();tSet("grade","⚙️ Stop talking: grading…","")}
+function timerDone(score){tStop();tSet("done","✓ Done: move on when ready",score||"")}
 function makeRec(){const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
 function cancelListen(){if(!busy)return;cancelled=true;try{rec&&rec.abort()}catch(e){}}
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
   // a listener that was stopped by our own timer (not by Safari's "end") may still be shutting down: never reuse it
   if(!rec||attempt>0||recActive||recDirty){if(rec){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false;recDirty=false}
   const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;const t0=Date.now();
-  const finish=why=>{if(settled)return;settled=true;clearTimeout(t);
+  const finish=why=>{if(settled)return;settled=true;clearTimeout(t);if(!cancelled)timerGrading();
     if(why==="end"){recActive=false}else{recDirty=true;recActive=false}
     const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};lastErr=out.err||"";
     // one quiet retry only where the browser allows starting without a fresh tap (not on iPad)
     if(out.err&&!started&&attempt===0&&!isIOS&&!cancelled&&Date.now()-t0<3000&&!["not-allowed","service-not-allowed","aborted"].includes(out.err)){recDirty=true;setTimeout(()=>listen(onPartial,1).then(res),250);return}
     if(out.err==="start"&&isIOS)out.err="tap-again";
     res(out)};
-  const stopSoon=()=>{try{r.stop()}catch(e){}setTimeout(()=>finish("timer"),800)};
+  const stopSoon=()=>{if(!cancelled)timerGrading();try{r.stop()}catch(e){}setTimeout(()=>finish("timer"),800)};
   r.onstart=()=>{started=true;recActive=true;uses++};
   // the 10 s listening clock starts only once the mic is really on, so Safari's permission pop-up isn't cut short
-  r.onaudiostart=()=>{started=true;clearTimeout(t);t=setTimeout(stopSoon,10000)};
+  r.onaudiostart=()=>{started=true;clearTimeout(t);t=setTimeout(stopSoon,10000);if(!settled&&!cancelled)timerListen(10000)};
   r.onresult=e=>{if(settled)return;for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
       if(R.isFinal)finals=[...R].map(a=>a.transcript);else last=R[0].transcript}
     if(onPartial)onPartial(finals?finals[0]:last)};
@@ -467,17 +489,19 @@ function showResult(out,ctx){ctx=ctx||{text:L()[idx][0],k:key(idx)};const target
 
 async function doRepeat(){if(busy)return 0;busy=true;cancelled=false;
   const ctx={text:L()[idx][0],k:key(idx)};
-  const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";$("play").disabled=true;
+  const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";$("play").disabled=true;timerWaiting();
   if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
   $("result").classList.add("show");$("score").textContent="Listening…";$("lvl").textContent="";$("lvl").style.background="none";$("heard").textContent="Say the phrase now.";
   const out=await listen(t=>{if(t&&!cancelled)$("heard").textContent="Hearing: “"+t+"”"});
   b.classList.remove("listening");b.textContent="🎙 Repeat";$("play").disabled=false;
-  if(cancelled){busy=false;cancelled=false;return 0}
-  await wait(350);busy=false;return showResult(out,ctx)||0}
+  if(cancelled){busy=false;cancelled=false;timerIdle();return 0}
+  await wait(350);busy=false;const lv=showResult(out,ctx)||0;
+  if(out&&out.alts)timerDone($("score").textContent);else tSet("","⚠️ Didn't catch that","tap Repeat to try again");
+  return lv}
 
 $("play").onclick=()=>speak(L()[idx][0]);
 $("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(v=>r(v||0))}else doRepeat()};
-function go(ns,ni){stopDrill();cancelListen();st=ns;idx=ni;render()}
+function go(ns,ni){stopDrill();cancelListen();st=ns;idx=ni;render();if(!busy)timerIdle()}
 $("next").onclick=()=>go(st,(idx+1)%L().length);
 $("prev").onclick=()=>go(st,(idx-1+L().length)%L().length);
 $("hideRom").onchange=()=>$("card").classList.toggle("hide",$("hideRom").checked);
@@ -485,10 +509,10 @@ $("self").querySelectorAll("button").forEach(b=>b.onclick=()=>{setLevel(+b.datas
 
 let tapWaiter=null;
 function askRepeat(){if(!isIOS)return doRepeat();
-  const b=$("rec");b.textContent="🎙 Tap to answer";b.classList.add("listening");
+  const b=$("rec");b.textContent="🎙 Tap to answer";b.classList.add("listening");tSet("wait","👆 Tap Repeat to answer","");
   return new Promise(res=>{tapWaiter=res})}
 let drillId=0;
-function stopDrill(){drillId++;if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");$("rec").textContent="🎙 Repeat";r(0)}drilling=false;$("drill").textContent="▶ Auto drill"}
+function stopDrill(){drillId++;if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");$("rec").textContent="🎙 Repeat";r(0);if(!busy)timerIdle()}drilling=false;$("drill").textContent="▶ Auto drill"}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 $("drill").onclick=async()=>{if(drilling)return stopDrill();
   stopDrill();drilling=true;const my=drillId;const alive=()=>drilling&&my===drillId;$("drill").textContent="■ Stop";
