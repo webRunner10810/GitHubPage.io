@@ -107,7 +107,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05k</span></div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05l</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -133,7 +133,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <button class="btn" id="next">Next →</button>
     </div>
 
-    <div class="result" id="result">
+    <div class="result" id="result" role="status" aria-live="polite">
       <div><span class="score" id="score"></span><span class="lvl" id="lvl"></span></div>
       <div class="heard" id="heard"></div>
       <div class="self" id="self">
@@ -331,41 +331,61 @@ const STAGES=[
   ["Я коха́ю тебе́.","ya ko-KHA-yu te-BE","I love you (romantic).","Save it for when it's true"]]}
 ];
 
+const APPV="v12-05l";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
 try{if(!store.get("uaSounds2",false)){Object.keys(best).forEach(k=>{if(k.startsWith("0-"))delete best[k]});store.set("uaBest2",best);store.set("uaSounds2",true)}}catch(e){}
+try{if(!store.get("uaKeys3",false)){const nb={};for(const k of Object.keys(best)){const m=/^(\d+)-(\d+)$/.exec(k);
+    if(m){const ph=STAGES[+m[1]]&&STAGES[+m[1]].p[+m[2]];if(ph){const nk="t-"+ph[0].replace(/\u0301/g,"").trim();nb[nk]=Math.max(nb[nk]||0,best[k])}}else nb[k]=best[k]}
+  best=nb;store.set("uaBest2",best);store.set("uaKeys3",true)}}catch(e){}
 let custom=store.get("uaCustom",[]); // [{id,stage,uk,rom,en,note}]
 const L=(s=st)=>STAGES[s].p.concat(custom.filter(c=>c.stage===s).map(c=>[c.uk,c.rom,c.en,c.note||"",c.id]));
-const key=i=>{const p=L()[i];return p&&p[4]?"c-"+p[4]:st+"-"+i}; // key "s-i" -> level
-let st=store.get("uaPos2",{s:0,i:0}).s||0, idx=store.get("uaPos2",{s:0,i:0}).i||0;
+// progress is keyed by the phrase itself, so adding or reordering phrases never moves levels around
+const pkey=p=>!p?"":p[4]?"c-"+p[4]:"t-"+plain(p[0]).trim();
+const key=i=>pkey(L()[i]);
+let st=0,idx=0;{const pos=store.get("uaPos2",{s:0,i:0})||{};st=Number.isInteger(pos.s)&&pos.s>=0&&pos.s<STAGES.length?pos.s:0;idx=Number.isInteger(pos.i)&&pos.i>=0?pos.i:0}
 let drilling=false, busy=false;
 
 const plain=t=>t.replace(/́/g,"");
-const norm=t=>plain(t).toLowerCase().replace(/[’'ʼ`]/g,"").replace(/[^a-zа-яіїєґ0-9\s-]/gi," ").replace(/-/g," ").replace(/\s+/g," ").trim();
+const norm=t=>plain(t).toLowerCase().replace(/[’'ʼ`]/g,"").replace(/[^a-zа-яёіїєґ0-9\s-]/gi," ").replace(/-/g," ").replace(/\s+/g," ").trim();
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-// loose = forgive sounds a recognizer often confuses (и/і, е/є, Russian spellings, soft sign)
-const loose=t=>norm(t).replace(/[іїы]/g,"и").replace(/[єэ]/g,"е").replace(/ё/g,"о").replace(/ґ/g,"г").replace(/[ьъ]/g,"").replace(/сч|шч|щ/g,"ш").replace(/тьс|тс/g,"ц").replace(/\s+/g,"");
+// loose = forgive Ukrainian sounds the iPad's listener confuses (и/і, е/є, ґ/г, soft sign, щ/ш, word breaks).
+// Russian spellings get no help: a Russian word only counts if it is letter-for-letter the Ukrainian one.
+const loose=t=>norm(t).replace(/[іїи]/g,"и").replace(/є/g,"е").replace(/ґ/g,"г").replace(/ь/g,"").replace(/щ/g,"ш").replace(/ться|тся/g,"ця").replace(/\s+/g,"");
 const ratio=(a,b)=>{const M=Math.max(a.length,b.length)||1;return 1-lev(a,b)/M};
 const STRICT=new Set(["кит","кіт","лис","ліс","бик","бік"]);
 function scoreAlt(target,alt){const strict=STRICT.has(norm(target));let x=sim(target,alt,strict);
+  if(isRussian(target,alt))return Math.min(x,.5); // Russian doesn't count unless it is exactly the Ukrainian word
   if(plain(target).trim().split(/\s+/).length===1)for(const w of norm(alt).split(" "))if(w)x=Math.max(x,sim(target,w,strict));
   return x}
-const sim=(a,b,strict)=>strict?ratio(norm(a),norm(b)):Math.max(ratio(norm(a),norm(b)),.95*ratio(loose(a),loose(b)));
+const RU=/[ыэёъ]/;
+// Russian look-alikes of the target: Ukrainian і/є written as Russian е/о (привіт→привет, кіт→кот, ліс→лес, вечір→вечер, моє→мое)
+function ruVariants(w){let out=[w];for(let i=0;i<w.length;i++){const c=w[i];const reps=c==="і"?["е","о"]:c==="є"?["е"]:c==="ї"?["и"]:null;
+  if(reps)out=out.flatMap(v=>reps.map(r=>v.slice(0,i)+r+v.slice(i+1)).concat([v]))}return out.filter(v=>v!==w)}
+function isRussian(target,alt){const a=norm(alt);if(RU.test(a))return true;const heard=new Set(a.split(" "));
+  for(const w of norm(target).split(" ")){if(!/[ієї]/.test(w))continue;if(heard.has(w))continue;if(ruVariants(w).some(v=>heard.has(v)))return true}return false}
+const sim=(a,b,strict)=>{if(strict||RU.test(b))return ratio(norm(a),norm(b));return Math.max(ratio(norm(a),norm(b)),.95*ratio(loose(a),loose(b)))};
 const toLevel=s=>s>=.95?4:s>=.85?3:s>=.7?2:1;
 const LVL=["","Starting","Developing","Proficient","Natural"],LC=["","var(--bad)","var(--mid)","var(--good)","#0e5c32"];
 
 // ---- voice
 let ukVoice=null;
 function pickVoice(){const vs=speechSynthesis.getVoices();const uk=vs.filter(v=>/^uk/i.test(v.lang));ukVoice=uk.find(v=>/enhanced|premium/i.test(v.name+v.voiceURI))||uk.find(v=>/lesya/i.test(v.name))||uk[0]||null;
-  if(vs.length&&!ukVoice)warn("No Ukrainian voice found on this iPad. Settings → Accessibility → Spoken Content → Voices → Ukrainian → download Lesya. See the iPad setup checklist.");}
-if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+}
+if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;
+  setTimeout(()=>{pickVoice();if(!ukVoice&&!tts&&speechSynthesis.getVoices().length)warn("No Ukrainian voice found on this device. iPad: Settings → Accessibility → Spoken Content → Voices → Ukrainian → download Lesya. See the iPad setup checklist.")},4000)}
 let tts=null; // Claude voice, when the viewer offers it
+let curUtt=null; // kept referenced: some browsers drop an unreferenced utterance and never report "end"
 function browserSpeak(t){return new Promise(res=>{if(!("speechSynthesis" in window)){warn("This browser can't speak.");return res()}
-  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="uk-UA";if(ukVoice)u.voice=ukVoice;u.rate=$("slow").checked?.7:.95;u.onend=res;u.onerror=res;speechSynthesis.speak(u)})}
+  let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(guard);res()};
+  const rate=$("slow").checked?.7:.95,guard=setTimeout(fin,2500+Math.round(t.length*120/rate));
+  if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);curUtt=u;u.lang="uk-UA";if(ukVoice)try{u.voice=ukVoice}catch(e){}u.rate=rate;u.onend=fin;u.onerror=fin;
+  setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){fin()}},30)})}
 async function speak(text){const t=plain(text);
-  if(tts){try{await tts.speak(t,{language:"uk",rate:$("slow").checked?.75:1});return}catch(e){if(e&&e.code==="not_granted")tts=null;if(e&&e.code==="viewer_stopped")return}}
+  if(tts){try{await Promise.race([tts.speak(t,{language:"uk",rate:$("slow").checked?.75:1}),new Promise((_,rej)=>setTimeout(()=>rej({code:"timeout"}),4000+t.length*150))]);return}catch(e){if(e&&e.code==="not_granted")tts=null;if(e&&e.code==="viewer_stopped")return;if(e&&e.code==="timeout"){try{tts.stop()}catch(_){}return}}}
   return browserSpeak(t)}
 
 // ---- recognition
@@ -375,32 +395,38 @@ const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})(
 if(SR&&inFrame)warn("Heads-up: inside the Claude app, pages usually aren't allowed to use the microphone, so 🎙 Repeat may not hear you. 🔊 Listen and the 1–4 self-rating still work. For automatic scoring, open the app from a normal web address in Safari or Chrome.");
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 // One recognizer, reused: iPad Safari often stops hearing after a few uses when a new one is made every time.
-let rec=null,recActive=false,lastErr="",uses=0;
+let rec=null,recActive=false,recDirty=false,lastErr="",uses=0,cancelled=false;
 function makeRec(){const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
+function cancelListen(){if(!busy)return;cancelled=true;try{rec&&rec.abort()}catch(e){}}
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
-  if(!rec||attempt>0||recActive){if(rec&&recActive){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false}
+  // a listener that was stopped by our own timer (not by Safari's "end") may still be shutting down: never reuse it
+  if(!rec||attempt>0||recActive||recDirty){if(rec){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false;recDirty=false}
   const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;const t0=Date.now();
-  const finish=()=>{if(settled)return;settled=true;clearTimeout(t);recActive=false;
+  const finish=why=>{if(settled)return;settled=true;clearTimeout(t);
+    if(why==="end"){recActive=false}else{recDirty=true;recActive=false}
     const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};lastErr=out.err||"";
-    // a recognizer that dies without ever starting gets one fresh retry
-    if(out.err&&!started&&attempt===0&&Date.now()-t0<3000&&!["not-allowed","service-not-allowed","aborted"].includes(out.err)){rec=null;setTimeout(()=>listen(onPartial,1).then(res),250);return}
+    // one quiet retry only where the browser allows starting without a fresh tap (not on iPad)
+    if(out.err&&!started&&attempt===0&&!isIOS&&!cancelled&&Date.now()-t0<3000&&!["not-allowed","service-not-allowed","aborted"].includes(out.err)){recDirty=true;setTimeout(()=>listen(onPartial,1).then(res),250);return}
+    if(out.err==="start"&&isIOS)out.err="tap-again";
     res(out)};
+  const stopSoon=()=>{try{r.stop()}catch(e){}setTimeout(()=>finish("timer"),800)};
   r.onstart=()=>{started=true;recActive=true;uses++};
-  // start the 10 s listening clock only once the mic is really on, so Safari's permission pop-up isn't cut short
-  r.onaudiostart=()=>{started=true;clearTimeout(t);t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},10000)};
-  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
+  // the 10 s listening clock starts only once the mic is really on, so Safari's permission pop-up isn't cut short
+  r.onaudiostart=()=>{started=true;clearTimeout(t);t=setTimeout(stopSoon,10000)};
+  r.onresult=e=>{if(settled)return;for(let i=e.resultIndex;i<e.results.length;i++){const R=e.results[i];
       if(R.isFinal)finals=[...R].map(a=>a.transcript);else last=R[0].transcript}
     if(onPartial)onPartial(finals?finals[0]:last)};
-  r.onerror=e=>{err=e.error};
-  r.onend=finish;
-  t=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(finish,800)},60000);
-  try{r.start()}catch(e){err="start";finish()}})}
+  r.onerror=e=>{if(!settled)err=e.error};
+  r.onend=()=>finish("end");
+  t=setTimeout(stopSoon,60000);
+  try{r.start()}catch(e){err="start";finish("start")}})}
 
-function warn(m){const w=$("warn");w.textContent=m;w.classList.add("show")}
+var warnings;
+function warn(m){warnings=warnings||new Set();if(warnings.has(m))return;warnings.add(m);const w=$("warn");w.textContent=[...warnings].join("\n\n");w.style.whiteSpace="pre-line";w.classList.add("show")}
 
 // ---- UI
 function renderTabs(){$("tabs").innerHTML=STAGES.map((s,i)=>`<button class="${i===st?'on':''}" data-s="${i}">${s.name}</button>`).join("");
-  $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{stopDrill();st=+b.dataset.s;idx=0;render()})}
+  $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(+b.dataset.s,0))}
 function render(){const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx];renderTabs();
   $("num").innerHTML="";$("num").append(`Phrase ${st}.${idx+1} of ${P.length}`);if(p[4]){const sp=document.createElement("span");sp.className="star";sp.textContent="  ★ yours";const rm=document.createElement("button");rm.className="mini";rm.textContent="Remove";rm.onclick=()=>removeCustom(p[4]);$("num").append(sp,rm)}
   const lt=$("letter");if(p[5]){lt.textContent=p[5];lt.style.display="inline-flex"}else lt.style.display="none";$("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
@@ -411,12 +437,12 @@ function render(){const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx]
   $("stageGoal").textContent=S.goal;
   $("mastery").textContent=`${pass}/${P.length} proficient${pass/P.length>=.8?" ✓ stage passed":""}`;
   $("dots").innerHTML=lv.map((l,i)=>`<b class="${l?'l'+l:''} ${i===idx?'cur':''}" data-i="${i}">${i+1}</b>`).join("");
-  $("dots").querySelectorAll("b").forEach(b=>b.onclick=()=>{stopDrill();idx=+b.dataset.i;render()});
+  $("dots").querySelectorAll("b").forEach(b=>b.onclick=()=>go(st,+b.dataset.i));
   store.set("uaPos2",{s:st,i:idx})}
-function setLevel(l){const k=key(idx);if(!best[k]||l>best[k]){best[k]=l;store.set("uaBest2",best)}
+function setLevel(l,k){k=k||key(idx);if(!best[k]||l>best[k]){best[k]=l;store.set("uaBest2",best)}
   const P=L();const lv=P.map((_,i)=>best[key(i)]||0),pass=lv.filter(x=>x>=3).length;
   $("prog").style.width=(pass/P.length*100)+"%";$("mastery").textContent=`${pass}/${P.length} proficient${pass/P.length>=.8?" ✓ stage passed":""}`;
-  const d=$("dots").children[idx];if(d)d.className=`l${best[k]} cur`}
+  const i2=L().findIndex(q=>pkey(q)===k);const d=i2>=0&&$("dots").children[i2];if(d)d.className=`l${best[k]}${i2===idx?" cur":""}`}
 const ERR={
   none:"This browser can't listen. Rate yourself below.",
   "not-allowed":"The microphone is blocked. "+(inFrame?"Inside the Claude app the page can't use it — open the app from a web address in Safari or Chrome, or rate yourself below.":"Allow microphone access for this page in your browser settings, then try again."),
@@ -425,8 +451,10 @@ const ERR={
   "audio-capture":"No microphone found. Check that nothing else is using it.",
   network:"The speech service couldn't be reached. Check your internet connection.",
   "language-not-supported":"This device can't recognize Ukrainian. On iPad add Ukrainian under Settings → General → Keyboard → Dictation Languages.",
-  start:"The microphone didn't start. Wait a second and tap Repeat again."};
-function showResult(out){const target=L()[idx][0];
+  start:"The microphone didn't start. Wait a second and tap Repeat again.",
+  "tap-again":"The iPad's microphone needed a moment. Tap Repeat again and speak.",
+  aborted:"Listening was stopped. Tap Repeat to try again."};
+function showResult(out,ctx){ctx=ctx||{text:L()[idx][0],k:key(idx)};const target=ctx.text;
   $("result").classList.add("show");
   if(!out||!out.alts||!out.alts.length){$("score").textContent="Didn't catch that";$("lvl").textContent="";$("lvl").style.background="none";
     $("heard").textContent=(ERR[out&&out.err]||ERR["no-speech"])+"  [mic status: "+((out&&out.err)||"unknown")+", tries "+uses+"]";return 0}
@@ -434,19 +462,24 @@ function showResult(out){const target=L()[idx][0];
   const l=toLevel(s);$("score").textContent=Math.round(s*100)+"%";$("lvl").textContent=l+" · "+LVL[l];$("lvl").style.background=LC[l];
   const heardW=new Set(norm(bestAlt).split(" ").map(loose));
   const marked=plain(target).split(/\s+/).map(w=>heardW.has(loose(w))||!loose(w)?`<span class="w-ok">${esc(w)}</span>`:`<span class="w-miss">${esc(w)}</span>`).join(" ");
-  $("heard").innerHTML=`Heard: “${esc(bestAlt)}”<br>Target: ${marked}`;
-  setLevel(l);return l}
+  $("heard").innerHTML=`Heard: “${esc(bestAlt)}”<br>Target: ${marked}`+(isRussian(target,bestAlt)?`<br><b>That sounds like Russian.</b> Say the Ukrainian: «${esc(plain(target))}»`:"");
+  setLevel(l,ctx.k);return l}
 
-async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";
+async function doRepeat(){if(busy)return 0;busy=true;cancelled=false;
+  const ctx={text:L()[idx][0],k:key(idx)};
+  const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";$("play").disabled=true;
   if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
   $("result").classList.add("show");$("score").textContent="Listening…";$("lvl").textContent="";$("lvl").style.background="none";$("heard").textContent="Say the phrase now.";
-  const out=await listen(t=>{if(t)$("heard").textContent="Hearing: “"+t+"”"});
-  b.classList.remove("listening");b.textContent="🎙 Repeat";await wait(350);busy=false;return showResult(out)}
+  const out=await listen(t=>{if(t&&!cancelled)$("heard").textContent="Hearing: “"+t+"”"});
+  b.classList.remove("listening");b.textContent="🎙 Repeat";$("play").disabled=false;
+  if(cancelled){busy=false;cancelled=false;return 0}
+  await wait(350);busy=false;return showResult(out,ctx)||0}
 
 $("play").onclick=()=>speak(L()[idx][0]);
-$("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(r)}else doRepeat()};
-$("next").onclick=()=>{stopDrill();idx=(idx+1)%L().length;render()};
-$("prev").onclick=()=>{stopDrill();idx=(idx-1+L().length)%L().length;render()};
+$("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(v=>r(v||0))}else doRepeat()};
+function go(ns,ni){stopDrill();cancelListen();st=ns;idx=ni;render()}
+$("next").onclick=()=>go(st,(idx+1)%L().length);
+$("prev").onclick=()=>go(st,(idx-1+L().length)%L().length);
 $("hideRom").onchange=()=>$("card").classList.toggle("hide",$("hideRom").checked);
 $("self").querySelectorAll("button").forEach(b=>b.onclick=()=>{setLevel(+b.dataset.l);$("score").textContent="Self-rated";$("lvl").textContent=b.dataset.l+" · "+LVL[b.dataset.l];$("lvl").style.background=LC[b.dataset.l]});
 
@@ -454,31 +487,36 @@ let tapWaiter=null;
 function askRepeat(){if(!isIOS)return doRepeat();
   const b=$("rec");b.textContent="🎙 Tap to answer";b.classList.add("listening");
   return new Promise(res=>{tapWaiter=res})}
-function stopDrill(){if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");$("rec").textContent="🎙 Repeat";r(0)}drilling=false;$("drill").textContent="▶ Auto drill"}
+let drillId=0;
+function stopDrill(){drillId++;if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");$("rec").textContent="🎙 Repeat";r(0)}drilling=false;$("drill").textContent="▶ Auto drill"}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-$("drill").onclick=async()=>{if(drilling)return stopDrill();drilling=true;$("drill").textContent="■ Stop";
-  while(drilling){const target=L()[idx][0];
-    await speak(target);if(!drilling)break;await wait(700);
-    const l=await askRepeat();if(!drilling)break;
-    if(l<3){await wait(1200);if(!drilling)break;await speak(target);await wait(700);if(!drilling)break;await askRepeat()}
-    await wait(1800);if(!drilling)break;
+$("drill").onclick=async()=>{if(drilling)return stopDrill();
+  stopDrill();drilling=true;const my=drillId;const alive=()=>drilling&&my===drillId;$("drill").textContent="■ Stop";
+  while(alive()){const target=L()[idx][0];
+    await speak(target);if(!alive())break;await wait(700);
+    const l=await askRepeat();if(!alive())break;
+    if((l||0)<3){await wait(1200);if(!alive())break;await speak(target);await wait(700);if(!alive())break;await askRepeat()}
+    await wait(1800);if(!alive())break;
     idx=(idx+1)%L().length;render()}};
 // ---- custom phrases: translate with Claude, store per person
 let db=null,uid=null,sample=null,draft=null;
 const STAGE_HELP=["0 Sounds: a single word for pronunciation practice","1 Greetings: hellos, goodbyes, thanks, everyday warmth","2 About me: introducing himself, his job, survival phrases like 'repeat please'","3 Ask her: questions he asks her about her life","4 My story: statements about his past, family, history, told in past tense","5 Feelings: affection, compliments, romance"];
 $("stageIn").innerHTML+=STAGES.map((x,i)=>`<option value="${i}">${x.name}</option>`).join("");
 $("pvSel").innerHTML=STAGES.map((x,i)=>`<option value="${i}">${x.name}</option>`).join("");
-function saveLocal(){store.set("uaCustom",custom)}
+const deletedIds=new Set(store.get("uaDeleted",[]));
+function saveLocal(){store.set("uaCustom",custom);store.set("uaDeleted",[...deletedIds].slice(-500))}
 async function persist(c,del){saveLocal();if(!db||!uid)return;
-  try{const ref=db.collection("data/users/"+uid).doc("p-"+c.id);del?await ref.delete():await ref.set(c)}catch(e){}}
+  try{const ref=db.collection("data/users/"+uid).doc("p-"+c.id);del?await ref.set({id:c.id,deleted:true}):await ref.set(c)}catch(e){}}
 (async()=>{try{
   const [d,u,sm,tv]=await Promise.all([claude.use("db"),claude.use("user"),claude.use("sample"),claude.use("tts")]);tts=tv||null;
   sample=sm;if(!sample){$("trStatus").textContent="Translation needs the Claude app viewer. Open this page from Claude to add phrases.";$("tr").disabled=true}
   if(d&&u){const id=await u.id();if(id){db=d;uid=id;
     const snap=await db.collection("data/users/"+uid).get();
-    const remote=snap.docs.filter(x=>x.id.startsWith("p-")).map(x=>x.data()).filter(c=>c&&typeof c.uk==="string"&&Number.isInteger(c.stage));
+    const all=snap.docs.filter(x=>x.id.startsWith("p-")).map(x=>x.data()).filter(Boolean);
+    all.filter(c=>c.deleted).forEach(c=>deletedIds.add(c.id));
+    const remote=all.filter(c=>!c.deleted&&typeof c.uk==="string"&&Number.isInteger(c.stage)&&c.stage>=0&&c.stage<STAGES.length&&!deletedIds.has(c.id));
     const ids=new Set(remote.map(c=>c.id));
-    const localOnly=custom.filter(c=>!ids.has(c.id));
+    const localOnly=custom.filter(c=>!ids.has(c.id)&&!deletedIds.has(c.id));
     custom=remote.concat(localOnly);saveLocal();for(const c of localOnly)await persist(c);render()}}
 }catch(e){if(!sample){$("trStatus").textContent="Translation works when this page is opened inside Claude.";$("tr").disabled=true}}})();
 
@@ -518,14 +556,15 @@ $("pvSel").onchange=()=>{if(draft)draft.stage=+$("pvSel").value};
 $("pvPlay").onclick=()=>draft&&speak(draft.uk);
 $("pvDrop").onclick=()=>{draft=null;$("pv").classList.remove("show");$("trStatus").textContent=""};
 $("pvSave").onclick=async()=>{if(!draft)return;const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...draft,created:Date.now()};
-  custom.push(c);stopDrill();st=c.stage;idx=L().length-1;render();
+  custom.push(c);stopDrill();cancelListen();st=c.stage;idx=L().length-1;render();
   $("pv").classList.remove("show");$("enIn").value="";draft=null;$("trStatus").textContent="Saved to "+STAGES[c.stage].name+".";
   window.scrollTo({top:0,behavior:"smooth"});await persist(c)};
-async function removeCustom(id){const c=custom.find(x=>x.id===id);if(!c)return;
-  custom=custom.filter(x=>x.id!==id);delete best["c-"+id];store.set("uaBest2",best);render();await persist(c,true)}
+async function removeCustom(id){const c=custom.find(x=>x.id===id);if(!c)return;stopDrill();cancelListen();
+  custom=custom.filter(x=>x.id!==id);deletedIds.add(id);delete best["c-"+id];store.set("uaBest2",best);render();await persist(c,true)}
 
 document.addEventListener("keydown",e=>{const t=e.target;if(t&&(t.tagName==="TEXTAREA"||t.tagName==="INPUT"||t.tagName==="SELECT")||e.metaKey||e.ctrlKey||e.altKey)return;
   const k=e.key.toLowerCase();
+  if((k===" "||k==="enter")&&t&&["BUTTON","SUMMARY","A"].includes(t.tagName))return;
   if(k===" "){e.preventDefault();$("play").click()}
   else if(k==="r"||k==="enter"){e.preventDefault();$("rec").click()}
   else if(k==="arrowright"){e.preventDefault();$("next").click()}
@@ -541,10 +580,14 @@ $("xImp").onclick=async()=>{let raw=$("xIn").value.trim();if(raw.startsWith("GOV
   if(!Array.isArray(arr)){$("xStatus").textContent="That doesn't look like copied phrases.";return}
   const have=new Set(custom.map(c=>c.id));let n=0;
   for(const c of arr){if(!c||typeof c.uk!=="string"||!Number.isInteger(c.stage)||c.stage<0||c.stage>=STAGES.length)continue;
-    const id=String(c.id||Date.now().toString(36)+n).replace(/[^a-z0-9]/gi,"").slice(0,24);if(have.has(id))continue;
+    let id=String(c.id||"").replace(/[^a-z0-9]/gi,"").slice(0,24);if(have.has(id))continue;if(!id||deletedIds.has(id))id=Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n;deletedIds.delete(id);
     const item={id,stage:c.stage,uk:String(c.uk).slice(0,300),rom:String(c.rom||"").slice(0,300),en:String(c.en||"").slice(0,300),note:String(c.note||"").slice(0,160)};
     custom.push(item);have.add(id);n++;await persist(item)}
   saveLocal();render();$("xIn").value="";$("xStatus").textContent=`Imported ${n} new phrase(s).`};
+if(!inFrame&&location.protocol.startsWith("http")){setTimeout(async()=>{try{
+  const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});const h=await r.text();const m=/const APPV="([^"]+)"/.exec(h);
+  if(m&&m[1]!==APPV){const b=document.createElement("button");b.className="btn primary";b.style.marginTop="10px";b.textContent="A newer version ("+m[1]+") is online. Tap to update";
+    b.onclick=()=>{location.href=location.pathname+"?v="+encodeURIComponent(m[1])};const w=$("warn");w.classList.add("show");w.append(document.createElement("br"),b)}}catch(e){}},1500)}
 $("resetMic").onclick=()=>{store.set("uaPos2",{s:st,i:idx});location.reload()};
 render();
 </script>
