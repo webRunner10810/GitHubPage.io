@@ -117,7 +117,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 <body>
 <header>
   <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05m</span></div>
+  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05n</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -156,6 +156,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <label><input type="checkbox" id="slow" checked> Slow voice</label>
       <label><input type="checkbox" id="hideRom"> Hide pronunciation</label>
       <button class="mini" id="resetMic" style="color:var(--blue);font-size:14px">🔄 Reset microphone</button>
+      <button class="mini" id="fullReload" style="color:var(--muted);font-size:13px">Full reload</button>
     </div>
     <div class="warn" id="warn"></div>
     <div class="dots" id="dots"></div>
@@ -342,7 +343,7 @@ const STAGES=[
   ["Я коха́ю тебе́.","ya ko-KHA-yu te-BE","I love you (romantic).","Save it for when it's true"]]}
 ];
 
-const APPV="v12-05m";
+const APPV="v12-05n";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
@@ -418,13 +419,26 @@ function timerListen(ms){tStop();tEnd=Date.now()+ms;tSet("listen","🔴 Listenin
   tTick=setInterval(()=>{const left=Math.max(0,tEnd-Date.now());$("tRight").textContent=Math.ceil(left/1000)+" s left";if(!left)clearInterval(tTick)},200)}
 function timerGrading(){tStop();tSet("grade","⚙️ Stop talking: grading…","")}
 function timerDone(score){tStop();tSet("done","✓ Done: move on when ready",score||"")}
-function makeRec(){const r=new SR();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
+// "Atomic refresh": WebKit's recognizer wears out over a session and only a fresh document resets it.
+// So recognizers are created inside an invisible same-origin inner page, which is replaced on every Next.
+// The main page, progress and the site's microphone permission stay put.
+let lfr=null,curFinish=null,frameRefreshes=0;
+function freshListener(){
+  if(curFinish){try{curFinish("frame")}catch(e){}}            // settle any pending listen first
+  try{rec&&rec.abort()}catch(e){}
+  rec=null;recActive=false;recDirty=false;
+  if(lfr&&lfr.parentNode)lfr.parentNode.removeChild(lfr);
+  lfr=document.createElement("iframe");lfr.src="about:blank";lfr.setAttribute("allow","microphone");lfr.setAttribute("aria-hidden","true");lfr.tabIndex=-1;
+  lfr.style.cssText="position:absolute;left:-9999px;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
+  document.body.appendChild(lfr);frameRefreshes++}
+function SRctor(){try{const w=lfr&&lfr.contentWindow;const C=w&&(w.SpeechRecognition||w.webkitSpeechRecognition);if(C)return C}catch(e){}return SR}
+function makeRec(){const r=new (SRctor())();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
 function cancelListen(){if(!busy)return;cancelled=true;try{rec&&rec.abort()}catch(e){}}
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
   // a listener that was stopped by our own timer (not by Safari's "end") may still be shutting down: never reuse it
   if(!rec||attempt>0||recActive||recDirty){if(rec){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false;recDirty=false}
   const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;const t0=Date.now();
-  const finish=why=>{if(settled)return;settled=true;clearTimeout(t);if(!cancelled)timerGrading();
+  const finish=why=>{if(settled)return;settled=true;if(curFinish===finish)curFinish=null;clearTimeout(t);if(!cancelled)timerGrading();
     if(why==="end"){recActive=false}else{recDirty=true;recActive=false}
     const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};lastErr=out.err||"";
     // one quiet retry only where the browser allows starting without a fresh tap (not on iPad)
@@ -432,6 +446,7 @@ function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res(
     if(out.err==="start"&&isIOS)out.err="tap-again";
     res(out)};
   const stopSoon=()=>{if(!cancelled)timerGrading();try{r.stop()}catch(e){}setTimeout(()=>finish("timer"),800)};
+  curFinish=finish;
   r.onstart=()=>{started=true;recActive=true;uses++};
   // the 10 s listening clock starts only once the mic is really on, so Safari's permission pop-up isn't cut short
   r.onaudiostart=()=>{started=true;clearTimeout(t);t=setTimeout(stopSoon,10000);if(!settled&&!cancelled)timerListen(10000)};
@@ -501,7 +516,7 @@ async function doRepeat(){if(busy)return 0;busy=true;cancelled=false;
 
 $("play").onclick=()=>speak(L()[idx][0]);
 $("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(v=>r(v||0))}else doRepeat()};
-function go(ns,ni){stopDrill();cancelListen();st=ns;idx=ni;render();if(!busy)timerIdle()}
+function go(ns,ni){stopDrill();cancelListen();st=ns;idx=ni;render();if(SR)freshListener();if(!busy)timerIdle()}
 $("next").onclick=()=>go(st,(idx+1)%L().length);
 $("prev").onclick=()=>go(st,(idx-1+L().length)%L().length);
 $("hideRom").onchange=()=>$("card").classList.toggle("hide",$("hideRom").checked);
@@ -521,7 +536,7 @@ $("drill").onclick=async()=>{if(drilling)return stopDrill();
     const l=await askRepeat();if(!alive())break;
     if((l||0)<3){await wait(1200);if(!alive())break;await speak(target);await wait(700);if(!alive())break;await askRepeat()}
     await wait(1800);if(!alive())break;
-    idx=(idx+1)%L().length;render()}};
+    idx=(idx+1)%L().length;render();if(SR)freshListener()}};
 // ---- custom phrases: translate with Claude, store per person
 let db=null,uid=null,sample=null,draft=null;
 const STAGE_HELP=["0 Sounds: a single word for pronunciation practice","1 Greetings: hellos, goodbyes, thanks, everyday warmth","2 About me: introducing himself, his job, survival phrases like 'repeat please'","3 Ask her: questions he asks her about her life","4 My story: statements about his past, family, history, told in past tense","5 Feelings: affection, compliments, romance"];
@@ -612,7 +627,9 @@ if(!inFrame&&location.protocol.startsWith("http")){setTimeout(async()=>{try{
   const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});const h=await r.text();const m=/const APPV="([^"]+)"/.exec(h);
   if(m&&m[1]!==APPV){const b=document.createElement("button");b.className="btn primary";b.style.marginTop="10px";b.textContent="A newer version ("+m[1]+") is online. Tap to update";
     b.onclick=()=>{location.href=location.pathname+"?v="+encodeURIComponent(m[1])};const w=$("warn");w.classList.add("show");w.append(document.createElement("br"),b)}}catch(e){}},1500)}
-$("resetMic").onclick=()=>{store.set("uaPos2",{s:st,i:idx});location.reload()};
+$("resetMic").onclick=()=>{cancelListen();if(SR)freshListener();timerIdle();tSet("","🔄 Microphone reset","Tap Repeat, then speak")};
+$("fullReload").onclick=()=>{store.set("uaPos2",{s:st,i:idx});location.reload()};
+if(SR)freshListener();
 render();
 </script>
 </body>
