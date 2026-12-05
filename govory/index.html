@@ -315,8 +315,13 @@ const norm=t=>plain(t).toLowerCase().replace(/[’'ʼ`]/g,"").replace(/[^a-zа-�
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){let c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // loose = forgive sounds a recognizer often confuses (и/і, е/є, Russian spellings, soft sign)
-const loose=t=>norm(t).replace(/[іїы]/g,"и").replace(/[єэ]/g,"е").replace(/ё/g,"о").replace(/ґ/g,"г").replace(/[ьъ]/g,"").replace(/\s+/g," ");
+const loose=t=>norm(t).replace(/[іїы]/g,"и").replace(/[єэ]/g,"е").replace(/ё/g,"о").replace(/ґ/g,"г").replace(/[ьъ]/g,"").replace(/сч|шч|щ/g,"ш").replace(/тьс|тс/g,"ц").replace(/\s+/g,"");
 const ratio=(a,b)=>{const M=Math.max(a.length,b.length)||1;return 1-lev(a,b)/M};
+// only the и/і minimal pairs need strict scoring; everything else forgives listener spelling
+const STRICT=new Set(["кит","кіт","лис","ліс","бик","бік"]);
+function scoreAlt(target,alt){const strict=STRICT.has(norm(target));let x=sim(target,alt,strict);
+  if(plain(target).trim().split(/\s+/).length===1)for(const w of norm(alt).split(" "))if(w)x=Math.max(x,sim(target,w,strict));
+  return x}
 const sim=(a,b,strict)=>strict?ratio(norm(a),norm(b)):Math.max(ratio(norm(a),norm(b)),.95*ratio(loose(a),loose(b)));
 const toLevel=s=>s>=.95?4:s>=.85?3:s>=.7?2:1;
 const LVL=["","Starting","Developing","Proficient","Natural"],LC=["","var(--bad)","var(--mid)","var(--good)","#0e5c32"];
@@ -393,10 +398,10 @@ const ERR={
 function showResult(out){const target=L()[idx][0];
   $("result").classList.add("show");
   if(!out||!out.alts||!out.alts.length){$("score").textContent="Didn't catch that";$("lvl").textContent="";$("lvl").style.background="none";
-    $("heard").textContent=(ERR[out&&out.err]||ERR["no-speech"])+"  [mic status: "+((out&&out.err)||"unknown")+", tries "+uses+"]";return 0}
-  const alts=out.alts;const strict=st===0;let bestAlt=alts[0],s=sim(target,alts[0],strict);alts.forEach(a=>{const x=sim(target,a,strict);if(x>s){s=x;bestAlt=a}});
+    const oneWord=plain(target).trim().split(/\s+/).length===1;$("heard").textContent=(ERR[out&&out.err]||ERR["no-speech"])+(oneWord?" Single words are hard for the iPad to catch: say it a little louder and slower, or say it inside a short sentence, e.g. «Я щасли́вий».":"")+"  [mic status: "+((out&&out.err)||"unknown")+", tries "+uses+"]";return 0}
+  const alts=out.alts;let bestAlt=alts[0],s=scoreAlt(target,alts[0]);alts.forEach(a=>{const x=scoreAlt(target,a);if(x>s){s=x;bestAlt=a}});
   const l=toLevel(s);$("score").textContent=Math.round(s*100)+"%";$("lvl").textContent=l+" · "+LVL[l];$("lvl").style.background=LC[l];
-  const heardW=new Set(loose(bestAlt).split(" "));
+  const heardW=new Set(norm(bestAlt).split(" ").map(loose));
   const marked=plain(target).split(/\s+/).map(w=>heardW.has(loose(w))||!loose(w)?`<span class="w-ok">${esc(w)}</span>`:`<span class="w-miss">${esc(w)}</span>`).join(" ");
   $("heard").innerHTML=`Heard: “${esc(bestAlt)}”<br>Target: ${marked}`;
   setLevel(l);return l}
