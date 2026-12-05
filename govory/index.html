@@ -407,9 +407,9 @@ function showResult(out){const target=L()[idx][0];
   setLevel(l);return l}
 
 // ---- self-healing: iPad Safari's recognizer wears out after several uses; a quick reload resets it
-const canRefresh=isIOS&&!inFrame,FRESH_EVERY=5;let noSpeechRow=0;
+const canRefresh=isIOS&&!inFrame,FRESH_EVERY=4;let noSpeechRow=0;
 const SS={get(k){try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
-function refreshNow(reason){store.set("uaPos2",{s:st,i:idx});SS.set("uaResume",{drill:drilling,slow:$("slow").checked,hide:$("hideRom").checked,reason});location.reload()}
+function refreshNow(reason,action){store.set("uaPos2",{s:st,i:idx});SS.set("uaResume",{drill:drilling,action:action||"",slow:$("slow").checked,hide:$("hideRom").checked,reason});location.reload()}
 function needsFresh(){return canRefresh&&uses>=FRESH_EVERY}
 async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.add("listening");b.textContent="🎙 Speak now…";
   if(tts)try{tts.stop()}catch(e){} if("speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
@@ -424,7 +424,7 @@ async function doRepeat(){if(busy)return;busy=true;const b=$("rec");b.classList.
   return l}
 
 $("play").onclick=()=>speak(L()[idx][0]);
-$("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(r)}else doRepeat()};
+$("rec").onclick=()=>{if(!busy&&needsFresh()){refreshNow("fresh",drilling?"":"repeat");return}if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(r)}else doRepeat()};
 $("next").onclick=()=>{stopDrill();idx=(idx+1)%L().length;if(needsFresh())return refreshNow("fresh");render()};
 $("prev").onclick=()=>{stopDrill();idx=(idx-1+L().length)%L().length;render()};
 $("hideRom").onchange=()=>$("card").classList.toggle("hide",$("hideRom").checked);
@@ -529,7 +529,8 @@ $("xImp").onclick=async()=>{let raw=$("xIn").value.trim();if(raw.startsWith("GOV
   $("slow").checked=!!rz.slow;$("hideRom").checked=!!rz.hide;
   $("resumeMsg").textContent=rz.reason==="stuck"?"The listener is reset. Tap Continue and try that phrase again.":"Quick fresh start done, so the microphone keeps working. Tap Continue.";
   $("resume").style.display="block";
-  $("resumeBtn").onclick=()=>{$("resume").style.display="none";if(rz.drill)$("drill").click()}})();
+  if(rz.action==="repeat"){$("resumeMsg").textContent="Quick fresh start done, so the microphone keeps working. Tap the button, then say the phrase.";$("resumeBtn").textContent="🎙 Tap and speak"}
+  $("resumeBtn").onclick=()=>{$("resume").style.display="none";if(rz.drill)$("drill").click();else if(rz.action==="repeat")doRepeat()}})();
 render();
 </script>
 </body>
