@@ -64,6 +64,9 @@ main{max-width:640px;margin:0 auto;padding:0 16px 40px}
 .letter{cursor:pointer}
 .hide .rom2{filter:blur(6px)}
 @media (min-width:700px){.chip{font-size:16px}.chip.ex{font-size:21px}.teach{font-size:17px}.alabel{font-size:14px}}
+.vsw button{font-size:14px;padding:6px 14px;min-height:44px}
+.langsw button[aria-disabled="true"]{opacity:.45;text-decoration:line-through}
+@media (min-width:700px){.vsw button{font-size:15px;padding:8px 16px}}
 .result{margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);font-size:14px;display:none}
 .result.show{display:block}
 .score{font-size:22px;font-weight:700}
@@ -136,7 +139,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <button role="radio" data-l="uk" aria-checked="true">Ukrainian</button>
       <button role="radio" data-l="ru" aria-checked="false">Russian</button>
     </div></div>
-  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07d</span></div>
+  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07e</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -182,9 +185,12 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
     <div class="opts">
       <label><input type="checkbox" id="slow" checked> Slow voice</label>
       <label><input type="checkbox" id="hideRom"> Hide pronunciation</label>
+      <span class="langsw vsw" id="voicesw" role="radiogroup" aria-label="Voice"><button role="radio" data-g="male" aria-checked="false">Male voice</button><button role="radio" data-g="female" aria-checked="true">Female voice</button></span>
+      <button class="mini" id="cmpVoice" style="display:none;color:var(--blue);font-size:14px">Compare voices</button>
       <button class="mini" id="resetMic" style="color:var(--blue);font-size:14px">🔄 Reset microphone</button>
       <button class="mini" id="fullReload" style="color:var(--muted);font-size:13px">Full reload</button>
     </div>
+    <div class="note" id="voiceNote" style="margin-top:8px"></div>
     <div class="warn" id="warn"></div>
     <div class="dots" id="dots"></div>
     <div class="legend">Squares = your best level per phrase · red 1 · orange 2 · green 3 · dark green 4. Pass a stage at 80% green.</div>
@@ -496,22 +502,22 @@ const STAGES_RU=[
 
 // ---- language profiles: everything language-specific lives here
 const LANGS={
-  uk:{name:"Українська",en:"Ukrainian",speech:"uk-UA",tts:"uk",stages:STAGES_UK,voiceNames:/lesya/i,
+  uk:{name:"Українська",en:"Ukrainian",speech:"uk-UA",tts:"uk",stages:STAGES_UK,voiceNames:/lesya/i,male:/$^/,
       strict:new Set(["кит","кіт","лис","ліс","бик","бік"]),other:"Russian",
       sub:"Ukrainian phrases for getting to know her.",
       voiceTip:"Settings → Accessibility → Spoken Content → Voices → Ukrainian → download <b>Lesya (Enhanced)</b>.",
       dictTip:"Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>."},
-  ru:{name:"Русский",en:"Russian",speech:"ru-RU",tts:"ru",stages:STAGES_RU,voiceNames:/milena|yuri|katya/i,
+  ru:{name:"Русский",en:"Russian",speech:"ru-RU",tts:"ru",stages:STAGES_RU,voiceNames:/milena|katya/i,male:/yuri/i,
       strict:new Set(["быть","бить","был","бил","мат","мать","угол","уголь"]),other:"Ukrainian",
       sub:"Russian phrases for getting to know her.",
-      voiceTip:"Settings → Accessibility → Spoken Content → Voices → Russian → download <b>Milena (Enhanced)</b>.",
+      voiceTip:"Settings → Accessibility → Spoken Content → Voices → Russian → download <b>Milena (Enhanced)</b> for a female voice and <b>Yuri (Enhanced)</b> for a male voice.",
       dictTip:"Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Russian</b>."}
 };
 function langFromHash(){const h=(location.hash||"").replace("#","");return LANGS[h]?h:null}
 let lang=(()=>{const h=langFromHash();if(h)return h;try{const v=JSON.parse(localStorage.getItem("uaLang")||"null");if(LANGS[v])return v}catch(e){}return "uk"})();
 let STAGES=LANGS[lang].stages;
 
-const APPV="v12-07d";
+const APPV="v12-07e";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
@@ -571,8 +577,27 @@ const LVL=["","Starting","Developing","Proficient","Natural"],LC=["","var(--bad)
 
 // ---- voice
 let ukVoice=null;
-function pickVoice(){if(!("speechSynthesis" in window))return;const P=LANGS[lang],pre=P.speech.slice(0,2);const vs=speechSynthesis.getVoices();const cand=vs.filter(v=>(v.lang||"").toLowerCase().startsWith(pre));ukVoice=cand.find(v=>/enhanced|premium/i.test(v.name+v.voiceURI))||cand.find(v=>P.voiceNames.test(v.name))||cand[0]||null;
-}
+let voicesBy={male:null,female:null},voiceG="female";
+function pickVoice(){if(!("speechSynthesis" in window))return;const P=LANGS[lang],pre=P.speech.slice(0,2);
+  const cand=speechSynthesis.getVoices().filter(v=>(v.lang||"").toLowerCase().startsWith(pre));
+  const top=a=>a.find(v=>/enhanced|premium/i.test(v.name+v.voiceURI))||a[0]||null;
+  const males=cand.filter(v=>P.male.test(v.name)),rest=cand.filter(v=>!P.male.test(v.name));
+  voicesBy={male:top(males),female:top(rest.filter(v=>P.voiceNames.test(v.name)))||top(rest)};
+  voiceG=store.get("uaVoice_"+lang,"female")==="male"?"male":"female";
+  ukVoice=voicesBy[voiceG]||voicesBy.female||voicesBy.male;applyVoiceUI()}
+// browsers don't report a voice's gender, so it is inferred from known voice names (Yuri = male)
+function applyVoiceUI(){const sw=$("voicesw");if(!sw)return;let inClaude=false;try{inClaude=!!tts}catch(e){}
+  const have={male:!!voicesBy.male,female:!!voicesBy.female},eff=have[voiceG]?voiceG:(have.female?"female":"male");
+  sw.querySelectorAll("button").forEach(b=>{const g=b.dataset.g;b.setAttribute("aria-checked",String(g===eff));b.setAttribute("aria-disabled",String(!have[g]))});
+  let note="";
+  if(inClaude)note="Inside Claude the app speaks with Claude's own voice. Male / Female applies when you open the app in Safari.";
+  else if(!have.male&&have.female)note="No male "+LANGS[lang].en+" voice on this device"+(lang==="uk"?": Apple offers only Lesya for Ukrainian.":". See the setup checklist to add one.");
+  else if(have.male&&!have.female)note="No female "+LANGS[lang].en+" voice on this device. See the setup checklist to add one.";
+  if(!inClaude&&voiceG!==eff&&have[eff])note="Using the "+eff+" voice. "+note;
+  $("voiceNote").textContent=note;$("cmpVoice").style.display=(have.male&&have.female&&!inClaude)?"":"none"}
+function setVoice(g){if(!voicesBy[g]){applyVoiceUI();return}
+  store.set("uaVoice_"+lang,g);voiceG=g;ukVoice=voicesBy[g];applyVoiceUI();if(!busy)speak(L()[idx][0])}
+
 if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;
   setTimeout(()=>{pickVoice();if(!ukVoice&&!tts&&speechSynthesis.getVoices().length)voiceWarn()},4000)}
 let tts=null; // Claude voice, when the viewer offers it
@@ -753,7 +778,7 @@ function saveLocal(){store.set("uaCustom",custom);store.set("uaDeleted",[...dele
 async function persist(c,del){saveLocal();if(!db||!uid)return;
   try{const ref=db.collection("data/users/"+uid).doc("p-"+c.id);del?await ref.set({id:c.id,deleted:true}):await ref.set(c)}catch(e){}}
 (async()=>{try{
-  const [d,u,sm,tv]=await Promise.all([claude.use("db"),claude.use("user"),claude.use("sample"),claude.use("tts")]);tts=tv||null;
+  const [d,u,sm,tv]=await Promise.all([claude.use("db"),claude.use("user"),claude.use("sample"),claude.use("tts")]);tts=tv||null;applyVoiceUI();
   sample=sm;if(!sample){$("trStatus").textContent="Translation needs the Claude app viewer. Open this page from Claude to add phrases.";$("tr").disabled=true}
   if(d&&u){const id=await u.id();if(id){db=d;uid=id;
     const snap=await db.collection("data/users/"+uid).get();
@@ -860,6 +885,10 @@ $("langsw").addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="Arro
   const on=document.querySelector('#langsw button[aria-checked="true"]');if(on)on.focus()}});
 window.addEventListener("hashchange",()=>{const h=langFromHash();if(h)setLang(h,true)});
 applyLangUI();
+document.querySelectorAll("#voicesw button").forEach(b=>b.onclick=()=>setVoice(b.dataset.g));
+$("cmpVoice").onclick=async()=>{if(busy||!voicesBy.male||!voicesBy.female)return;const t=plain(L()[idx][0]),keep=ukVoice;
+  ukVoice=voicesBy.male;await browserSpeak(t);await wait(300);ukVoice=voicesBy.female;await browserSpeak(t);ukVoice=keep};
+applyVoiceUI();
 $("resetMic").onclick=()=>{cancelListen();if(SR)freshListener();timerIdle();tSet("","🔄 Microphone reset","Tap Repeat, then speak")};
 $("fullReload").onclick=()=>{savePos();location.reload()};
 if(SR)freshListener();
