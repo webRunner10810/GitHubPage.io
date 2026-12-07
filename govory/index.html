@@ -54,6 +54,16 @@ main{max-width:640px;margin:0 auto;padding:0 16px 40px}
 .langsw button[aria-checked="true"]{background:var(--blue);color:#fff}
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media (min-width:700px){.langsw button{font-size:17px;padding:10px 20px;min-height:46px}}
+.alpha{margin:12px 0 4px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:9px 14px;font:inherit;font-size:15px;min-height:44px;cursor:pointer;margin:0 6px 6px 0;text-align:left}
+.chip mark{background:none;color:var(--blue);font-weight:800}
+.chip.ex{font-size:18px;font-weight:600}.chip.ex.on{outline:3px solid var(--blue);outline-offset:1px}
+.chip.ex.l1 mark,.chip.ex.l2 mark,.chip.ex.l3 mark,.chip.ex.l4 mark{color:#fff;text-decoration:underline}
+.teach{background:var(--bg);border-left:4px solid var(--yellow);border-radius:8px;padding:10px 12px;margin:6px 0 10px;font-size:15px;line-height:1.45}
+.alabel{font-size:12px;color:var(--muted);margin:8px 0 6px}
+.letter{cursor:pointer}
+.hide .rom2{filter:blur(6px)}
+@media (min-width:700px){.chip{font-size:16px}.chip.ex{font-size:21px}.teach{font-size:17px}.alabel{font-size:14px}}
 .result{margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);font-size:14px;display:none}
 .result.show{display:block}
 .score{font-size:22px;font-weight:700}
@@ -126,7 +136,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <button role="radio" data-l="uk" aria-checked="true">Ukrainian</button>
       <button role="radio" data-l="ru" aria-checked="false">Russian</button>
     </div></div>
-  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07c</span></div>
+  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07d</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -137,6 +147,14 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
   <div class="card" id="card">
     <div class="num" id="num"></div>
     <div class="letter" id="letter" style="display:none"></div>
+    <div class="alpha" id="alpha" style="display:none">
+      <div><button class="chip" id="aName"></button></div>
+      <div class="alabel">Sounds (tap to hear)</div>
+      <div id="aProns"></div>
+      <div class="teach"><b id="aTeachL"></b><span id="aTeach"></span></div>
+      <div class="alabel">Example words (tap one to practise it)</div>
+      <div id="aEx"></div>
+    </div>
     <div class="uk" id="uk"></div>
     <div class="rom" id="rom"></div>
     <div class="en" id="en"></div>
@@ -225,44 +243,43 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 
 <script>
 const STAGES_UK=[
- {name:"0 · Sounds",goal:"Alphabet, two-letter sounds and gliding vowels",p:[
-  ["ма́ма","MA-ma","mom","Alphabet 1/37 · a as in father",null,"А а"],
-  ["брат","brat","brother","Alphabet 2/37 · b as in boy",null,"Б б"],
-  ["вода́","vo-DA","water","Alphabet 3/37 · v as in vote; like w at the end of a word",null,"В в"],
-  ["га́рна","HAR-na","beautiful","Alphabet 4/37 · soft, hummed h, never g",null,"Г г"],
-  ["ґа́нок","GA-nok","porch","Alphabet 5/37 · hard g as in go (rare letter)",null,"Ґ ґ"],
-  ["дім","dim","home","Alphabet 6/37 · d with the tongue on the teeth",null,"Д д"],
-  ["ве́чір","VE-chir","evening","Alphabet 7/37 · e as in bet, never ee",null,"Е е"],
-  ["Євро́па","ye-VRO-pa","Europe","Alphabet 8/37 · ye as in yes",null,"Є є"],
-  ["жа́рко","ZHAR-ko","hot","Alphabet 9/37 · s as in measure (zh)",null,"Ж ж"],
-  ["зима́","zy-MA","winter","Alphabet 10/37 · z as in zoo",null,"З з"],
-  ["ти́ша","TY-sha","silence","Alphabet 11/37 · i as in bit, a little deeper",null,"И и"],
-  ["ліс","lis","forest","Alphabet 12/37 · ee as in see",null,"І і"],
-  ["ї́жа","YI-zha","food","Alphabet 13/37 · yee as in yeast",null,"Ї ї"],
-  ["йо́гурт","YO-hurt","yogurt","Alphabet 14/37 · y as in yes / boy",null,"Й й"],
-  ["ка́ва","KA-va","coffee","Alphabet 15/37 · k with no puff of air",null,"К к"],
-  ["ла́мпа","LAM-pa","lamp","Alphabet 16/37 · l as in full",null,"Л л"],
-  ["мо́ре","MO-re","sea","Alphabet 17/37 · m as in mom",null,"М м"],
-  ["ніч","nich","night","Alphabet 18/37 · n as in no",null,"Н н"],
-  ["до́бре","DOB-re","good","Alphabet 19/37 · o as in more, always round",null,"О о"],
-  ["парк","park","park","Alphabet 20/37 · p with no puff of air",null,"П п"],
-  ["ра́нок","RA-nok","morning","Alphabet 21/37 · tapped or rolled r",null,"Р р"],
-  ["сестра́","ses-TRA","sister","Alphabet 22/37 · s as in sun",null,"С с"],
-  ["та́то","TA-to","dad","Alphabet 23/37 · t, tongue on teeth, no puff",null,"Т т"],
-  ["ду́же","DU-zhe","very","Alphabet 24/37 · oo as in food",null,"У у"],
-  ["фо́то","FO-to","photo","Alphabet 25/37 · f as in fun",null,"Ф ф"],
-  ["хліб","khlib","bread","Alphabet 26/37 · kh, like Scottish loch",null,"Х х"],
-  ["цу́кор","TSU-kor","sugar","Alphabet 27/37 · ts as in cats",null,"Ц ц"],
-  ["чита́ти","chy-TA-ty","to read","Alphabet 28/37 · ch as in church",null,"Ч ч"],
-  ["шко́ла","SHKO-la","school","Alphabet 29/37 · sh as in shop",null,"Ш ш"],
-  ["щасли́вий","shchas-LY-vyi","happy","Alphabet 30/37 · shch, as in fresh cheese",null,"Щ щ"],
-  ["сіль","sil'","salt","Alphabet 31/37 · soft sign: no sound, softens the letter before",null,"Ь ь"],
-  ["юна́к","yu-NAK","young man","Alphabet 32/37 · yu as in you",null,"Ю ю"],
-  ["я́блуко","YA-blu-ko","apple","Alphabet 33/37 · ya as in yard",null,"Я я"],
-  ["джерело́","dzhe-re-LO","spring (of water)","Alphabet 34/37 · two letters, one sound: j as in jam",null,"Дж"],
-  ["дзві́нок","DZVI-nok","phone call","Alphabet 35/37 · two letters, one sound: dz as in adze",null,"Дз"],
-  ["сім'я́","sim-YA","family","Alphabet 36/37 · apostrophe: a clean break, then y",null,"’"],
-  ["земля́","zem-LIA","earth","Alphabet 37/37 · soft consonant: л + я, tongue raised",null,"ля"],
+ {name:"0 · Alphabet",goal:"Every letter: its name, its sounds, a teacher's tip and example words",p:[
+  {"L": 1, "t": "А а", "n": "а", "nr": "a", "pr": [["a as in father", "always", "а"]], "te": "Open your mouth wide: the a of 'father', never the a of 'cat'. It stays a full a even without stress.", "ex": [["ма́ма", "MA-ma", "mom"], ["так", "tak", "yes"], ["сала́т", "sa-LAT", "salad"]]},
+  {"L": 1, "t": "Б б", "n": "бе", "nr": "be", "pr": [["b as in boy", "always", "ба"]], "te": "The same as English b. It stays a clear b at the end of a word: Ukrainian does not weaken final sounds the way Russian does.", "ex": [["брат", "brat", "brother"], ["соба́ка", "so-BA-ka", "dog"], ["зуб", "zub", "tooth"]]},
+  {"L": 1, "t": "В в", "n": "ве", "nr": "ve", "pr": [["v as in vote", "before a vowel", "ва"], ["close to w", "at the end of a word or before a consonant", "був"]], "te": "Before a vowel, В is an easy v. At the end of a word or before another consonant, relax your lips and let it glide like an English w. It never turns into f, as it does in Russian.", "ex": [["вода́", "vo-DA", "water"], ["любо́в", "liu-BOW", "love"], ["вчо́ра", "WCHO-ra", "yesterday"]]},
+  {"L": 1, "t": "Г г", "n": "ге", "nr": "he", "pr": [["soft, voiced h", "always", "га"]], "te": "Г is never the English g. Breathe out an h while your voice hums, like a warm 'aha!'. Americans reach for a hard g, but that is a different and rare letter, Ґ. In Russian this same letter is a hard g.", "ex": [["га́рна", "HAR-na", "beautiful"], ["бага́то", "ba-HA-to", "a lot"], ["друг", "druh", "friend"]]},
+  {"L": 1, "t": "Ґ ґ", "n": "ґе", "nr": "ge", "pr": [["hard g as in go", "always", "ґа"]], "te": "A hard g, as in 'go'. It is rare: only a small group of words use it. When in doubt, the letter in front of you is almost always Г, the h sound.", "ex": [["ґа́нок", "GA-nok", "porch"], ["ґу́дзик", "GU-dzyk", "button"], ["ґа́ва", "GA-va", "crow"]]},
+  {"L": 1, "t": "Д д", "n": "де", "nr": "de", "pr": [["d, tongue on the teeth", "always", "да"]], "te": "Like English d, but touch the tongue tip to the back of your upper teeth, not the ridge behind them. Before і it turns soft, as in дім.", "ex": [["дім", "dim", "home"], ["до́бре", "DOB-re", "good"], ["сад", "sad", "garden"]]},
+  {"L": 1, "t": "Е е", "n": "е", "nr": "e", "pr": [["e as in bet", "always", "е"]], "te": "Always the short, flat e of 'bet'. Americans stretch it into 'ay' or 'ee'; keep it short. It has no y sound in front: that is the job of Є.", "ex": [["ве́чір", "VE-chir", "evening"], ["де", "de", "where"], ["мо́ре", "MO-re", "sea"]]},
+  {"L": 1, "t": "Є є", "n": "є", "nr": "ye", "pr": [["ye as in yes", "at the start of a word or after a vowel", "є"], ["soft consonant + e", "after a consonant", "синє"]], "te": "Є is Е with a y in front: 'ye' as in 'yes'. After a consonant the y melts into that consonant and makes it soft.", "ex": [["Євро́па", "ye-VRO-pa", "Europe"], ["моє́", "mo-YE", "my (neuter)"], ["си́нє", "SY-nie", "blue (neuter)"]]},
+  {"L": 1, "t": "Ж ж", "n": "же", "nr": "zhe", "pr": [["zh, as the s in measure", "always", "жа"]], "te": "The sound in the middle of 'measure' and 'vision'. English never starts a word with it, so practise it at the start: жа, же, жи.", "ex": [["жа́рко", "ZHAR-ko", "hot"], ["ду́же", "DU-zhe", "very"], ["ніж", "nizh", "knife"]]},
+  {"L": 1, "t": "З з", "n": "зе", "nr": "ze", "pr": [["z as in zoo", "always", "за"]], "te": "A plain English z. Keep it buzzing at the end of a word too: раз ends in z, not s.", "ex": [["зима́", "zy-MA", "winter"], ["ва́за", "VA-za", "vase"], ["раз", "raz", "once"]]},
+  {"L": 1, "t": "И и", "n": "и", "nr": "y", "pr": [["short i as in bit", "always", "ти"]], "te": "The i of 'bit', said a little further back in the mouth. It is not 'ee': that is the letter І. Mixing them changes the word: кит is a whale, кіт is a cat.", "ex": [["ти", "ty", "you"], ["ми", "my", "we"], ["си́ла", "SY-la", "strength"]]},
+  {"L": 1, "t": "І і", "n": "і", "nr": "i", "pr": [["ee as in see", "always", "і"]], "te": "A bright 'ee', as in 'see', with the lips spread. It also softens the consonant in front of it. Do not relax it into the i of 'bit': that is И.", "ex": [["ліс", "lis", "forest"], ["і́м'я", "IM-ya", "name"], ["ні", "ni", "no"]]},
+  {"L": 1, "t": "Ї ї", "n": "ї", "nr": "yi", "pr": [["yee as in yeast", "always", "ї"]], "te": "Always two sounds, y plus ee, as in 'yeast'. This letter exists only in Ukrainian, and you will see it in the country's own name.", "ex": [["ї́жа", "YI-zha", "food"], ["Украї́на", "uk-ra-YI-na", "Ukraine"], ["мої́", "mo-YI", "my (plural)"]]},
+  {"L": 1, "t": "Й й", "n": "йот", "nr": "yot", "pr": [["y as in yes or boy", "always", "йо"]], "te": "A short y, never a full vowel. It starts a syllable, as in 'yes', or closes one, as in 'boy'.", "ex": [["йо́гурт", "YO-hurt", "yogurt"], ["мій", "miy", "my"], ["край", "krai", "land, edge"]]},
+  {"L": 1, "t": "К к", "n": "ка", "nr": "ka", "pr": [["k with no puff of air", "always", "ка"]], "te": "English k comes with a little burst of breath; the Ukrainian one does not. Say the k of 'sky', not the k of 'kite'.", "ex": [["ка́ва", "KA-va", "coffee"], ["рука́", "ru-KA", "hand"], ["рік", "rik", "year"]]},
+  {"L": 1, "t": "Л л", "n": "ел", "nr": "el", "pr": [["l as in full", "before а, о, у, и, е", "ла"], ["soft l, as in million", "before і, я, ю, є, ь", "ля"]], "te": "Ukrainian has two l's. The hard one is the dark l at the end of 'full'. The soft one is lighter, with the middle of the tongue raised, like the l in 'million'.", "ex": [["ла́мпа", "LAM-pa", "lamp"], ["ко́ло", "KO-lo", "circle"], ["стіл", "stil", "table"]]},
+  {"L": 1, "t": "М м", "n": "ем", "nr": "em", "pr": [["m as in mom", "always", "ма"]], "te": "The same as English m. Nothing to unlearn here.", "ex": [["мо́ва", "MO-va", "language"], ["ра́зом", "RA-zom", "together"], ["сам", "sam", "by myself"]]},
+  {"L": 1, "t": "Н н", "n": "ен", "nr": "en", "pr": [["n as in no", "always", "на"]], "te": "It looks like an English H but it is n. Put the tongue on the back of the teeth. Before і it softens, close to the ny in 'canyon'.", "ex": [["ніч", "nich", "night"], ["ра́но", "RA-no", "early"], ["він", "vin", "he"]]},
+  {"L": 1, "t": "О о", "n": "о", "nr": "o", "pr": [["o as in more", "always, stressed or not", "о"]], "te": "A full, round o every single time. Never let it slide into 'uh' or 'a', as English and Russian do: молоко́ has three clear o's.", "ex": [["о́ко", "O-ko", "eye"], ["молоко́", "mo-lo-KO", "milk"], ["вікно́", "vik-NO", "window"]]},
+  {"L": 1, "t": "П п", "n": "пе", "nr": "pe", "pr": [["p with no puff of air", "always", "па"]], "te": "The p of 'spin', not the p of 'pin': no burst of breath after it.", "ex": [["парк", "park", "park"], ["приві́т", "pry-VIT", "hi"], ["суп", "sup", "soup"]]},
+  {"L": 1, "t": "Р р", "n": "ер", "nr": "er", "pr": [["tapped or rolled r", "always", "ра"]], "te": "It looks like an English P but it is r. Tap the tongue tip once on the ridge behind your teeth, like the quick tt in American 'butter', or roll it. Never curl the tongue back as in the American r.", "ex": [["ра́нок", "RA-nok", "morning"], ["пра́вда", "PRAV-da", "truth"], ["двір", "dvir", "yard"]]},
+  {"L": 1, "t": "С с", "n": "ес", "nr": "es", "pr": [["s as in sun", "always", "са"]], "te": "It looks like an English C but it is always s, never k.", "ex": [["сестра́", "ses-TRA", "sister"], ["ма́сло", "MAS-lo", "butter"], ["час", "chas", "time"]]},
+  {"L": 1, "t": "Т т", "n": "те", "nr": "te", "pr": [["t, tongue on the teeth, no puff", "always", "та"]], "te": "Touch the tongue to the back of the upper teeth and release without a burst of breath. In handwriting and italics т can look like an m.", "ex": [["та́то", "TA-to", "dad"], ["тут", "tut", "here"], ["лист", "lyst", "letter"]]},
+  {"L": 1, "t": "У у", "n": "у", "nr": "u", "pr": [["oo as in food", "always", "у"]], "te": "It looks like an English y but it is 'oo', with rounded lips. Keep it pure: no glide, and no y sound in front of it.", "ex": [["у́чень", "U-chen'", "pupil"], ["ду́мати", "DU-ma-ty", "to think"], ["іду́", "i-DU", "I am going"]]},
+  {"L": 1, "t": "Ф ф", "n": "еф", "nr": "ef", "pr": [["f as in fun", "always", "фа"]], "te": "The same as English f. It appears mostly in borrowed words.", "ex": [["фо́то", "FO-to", "photo"], ["кафе́", "ka-FE", "cafe"], ["шеф", "shef", "boss, chef"]]},
+  {"L": 1, "t": "Х х", "n": "ха", "nr": "kha", "pr": [["kh, as in Scottish loch", "always", "ха"]], "te": "Not the English x. Shape your mouth for k, but let the air rub through instead of stopping it. Softer than clearing your throat.", "ex": [["хліб", "khlib", "bread"], ["хо́чеш", "KHO-chesh", "you want"], ["дах", "dakh", "roof"]]},
+  {"L": 1, "t": "Ц ц", "n": "це", "nr": "tse", "pr": [["ts as in cats", "always", "ца"]], "te": "The ts at the end of 'cats', but it can also start a word. Say it as one quick sound, not t and then s.", "ex": [["цу́кор", "TSU-kor", "sugar"], ["цілу́ю", "tsi-LU-yu", "I kiss"], ["мі́сяць", "MI-siats'", "month, moon"]]},
+  {"L": 1, "t": "Ч ч", "n": "че", "nr": "che", "pr": [["ch as in church", "always", "ча"]], "te": "The ch of 'church'. In Ukrainian it is firm, a little harder than the Russian one.", "ex": [["чай", "chai", "tea"], ["чита́ти", "chy-TA-ty", "to read"], ["ключ", "kliuch", "key"]]},
+  {"L": 1, "t": "Ш ш", "n": "ша", "nr": "sha", "pr": [["sh as in shop", "always", "ша"]], "te": "The sh of 'shop', said with the tongue pulled slightly back, so it sounds a bit darker than in English.", "ex": [["шко́ла", "SHKO-la", "school"], ["на́ша", "NA-sha", "our (feminine)"], ["ваш", "vash", "your"]]},
+  {"L": 1, "t": "Щ щ", "n": "ща", "nr": "shcha", "pr": [["shch, as in fresh cheese", "always", "ща"]], "te": "Two sounds in one letter: sh followed at once by ch, as in 'fresh cheese'. In Russian the same letter is only a long soft sh, so the Ukrainian one is fuller.", "ex": [["щасли́вий", "shchas-LY-vyi", "happy"], ["ще", "shche", "still, more"], ["борщ", "borshch", "borscht"]]},
+  {"L": 1, "t": "Ь ь", "n": "м'який знак", "nr": "mia-KYI znak (soft sign)", "pr": [["no sound of its own", "softens the consonant before it", "день"]], "te": "The soft sign is silent. It tells you to say the consonant before it softly, with the middle of the tongue raised, as if a tiny y followed. Compare the n of 'canyon' with the n of 'can'.", "ex": [["день", "den'", "day"], ["сіль", "sil'", "salt"], ["ба́тько", "BAT'-ko", "father"]]},
+  {"L": 1, "t": "Ю ю", "n": "ю", "nr": "yu", "pr": [["yu as in you", "at the start of a word or after a vowel", "ю"], ["soft consonant + u", "after a consonant", "лю"]], "te": "У with a y in front: 'yu', as in 'you'. After a consonant the y melts into that consonant and makes it soft.", "ex": [["юна́к", "yu-NAK", "young man"], ["люблю́", "liu-BLIU", "I love"], ["меню́", "me-NIU", "menu"]]},
+  {"L": 1, "t": "Я я", "n": "я", "nr": "ya", "pr": [["ya as in yard", "at the start of a word or after a vowel", "я"], ["soft consonant + a", "after a consonant", "дя"]], "te": "А with a y in front: 'ya', as in 'yard'. On its own it is also the word for 'I'. After a consonant it softens that consonant.", "ex": [["я́блуко", "YA-blu-ko", "apple"], ["дя́кую", "DIA-ku-yu", "thank you"], ["моя́", "mo-YA", "my (feminine)"]]},
+  {"L": 1, "t": "Дж", "n": "дж", "nr": "dzh", "pr": [["j as in jam", "always", "джа"]], "te": "Two letters, one sound: the j of 'jam'. Do not say d and then zh separately.", "ex": [["джерело́", "dzhe-re-LO", "spring, source"], ["бджола́", "bdzho-LA", "bee"], ["джаз", "dzhaz", "jazz"]]},
+  {"L": 1, "t": "Дз", "n": "дз", "nr": "dz", "pr": [["dz as in adze", "always", "дза"]], "te": "Two letters, one sound: d and z released together, like the ds at the end of 'beds'.", "ex": [["дзвіно́к", "dzvi-NOK", "bell, phone call"], ["дзе́ркало", "DZER-ka-lo", "mirror"], ["кукуру́дза", "ku-ku-RU-dza", "corn"]]},
+  {"L": 1, "t": "’", "n": "апо́строф", "nr": "a-POS-trof (apostrophe)", "pr": [["no sound of its own", "keeps the consonant hard and the y clear", "сім'я"]], "te": "The apostrophe is a tiny pause. It stops the consonant from going soft, so the next letter (я, ю, є, ї) keeps its full y sound: сім'я́ is sim-YA, not si-mia.", "ex": [["сім'я́", "sim-YA", "family"], ["м'я́со", "MYA-so", "meat"], ["п'ять", "pyat'", "five"]]},
   ["чай","chai","tea","Gliding vowels 1/9 · ай = eye",null,"ай"],
   ["хоке́й","kho-KEI","hockey","Gliding vowels 2/9 · ей = ay as in day",null,"ей"],
   ["спокі́й","spo-KIY","calm","Gliding vowels 3/9 · ій = ee + y",null,"ій"],
@@ -352,40 +369,40 @@ const STAGES_UK=[
   ["Я коха́ю тебе́.","ya ko-KHA-yu te-BE","I love you (romantic).","Save it for when it's true"]]}
 ];
 const STAGES_RU=[
- {name:"0 · Sounds",goal:"Alphabet, vowel reduction, gliding vowels and sound pairs",p:[
-  ["ма́ма","MA-ma","mom","Alphabet 1/33 · a as in father",null,"А а"],
-  ["брат","brat","brother","Alphabet 2/33 · b; at the end of a word it sounds like p",null,"Б б"],
-  ["вода́","va-DA","water","Alphabet 3/33 · v; f at the end of a word. Unstressed о sounds like a",null,"В в"],
-  ["го́род","GO-rat","city","Alphabet 4/33 · hard g as in go (not the Ukrainian h)",null,"Г г"],
-  ["дом","dom","house","Alphabet 5/33 · d; t at the end of a word",null,"Д д"],
-  ["ве́чер","VYE-chir","evening","Alphabet 6/33 · ye; softens the letter before it. Unstressed it sounds like i",null,"Е е"],
-  ["ёлка","YOL-ka","fir tree","Alphabet 7/33 · yo, always stressed (often printed as е)",null,"Ё ё"],
-  ["жить","zhyt'","to live","Alphabet 8/33 · zh as in measure, always hard",null,"Ж ж"],
-  ["зима́","zi-MA","winter","Alphabet 9/33 · z as in zoo",null,"З з"],
-  ["и́мя","EE-mya","name","Alphabet 10/33 · ee as in see (longer than the Ukrainian и)",null,"И и"],
-  ["мой","moy","my","Alphabet 11/33 · y as in boy",null,"Й й"],
-  ["кот","kot","cat","Alphabet 12/33 · k with no puff of air",null,"К к"],
-  ["ла́мпа","LAM-pa","lamp","Alphabet 13/33 · l as in full",null,"Л л"],
-  ["мо́ре","MO-rye","sea","Alphabet 14/33 · m as in mom",null,"М м"],
-  ["ночь","noch'","night","Alphabet 15/33 · n as in no",null,"Н н"],
-  ["окно́","ak-NO","window","Alphabet 16/33 · o only when stressed; sounds like a when not",null,"О о"],
-  ["парк","park","park","Alphabet 17/33 · p with no puff of air",null,"П п"],
-  ["ры́ба","RY-ba","fish","Alphabet 18/33 · tapped or rolled r",null,"Р р"],
-  ["сестра́","sis-TRA","sister","Alphabet 19/33 · s as in sun",null,"С с"],
-  ["тут","tut","here","Alphabet 20/33 · t, tongue on the teeth",null,"Т т"],
-  ["у́тро","U-tra","morning","Alphabet 21/33 · oo as in food",null,"У у"],
-  ["фо́то","FO-ta","photo","Alphabet 22/33 · f as in fun",null,"Ф ф"],
-  ["хлеб","khlyep","bread","Alphabet 23/33 · kh, like Scottish loch",null,"Х х"],
-  ["цирк","tsyrk","circus","Alphabet 24/33 · ts as in cats, always hard",null,"Ц ц"],
-  ["чай","chay","tea","Alphabet 25/33 · ch as in church, always soft",null,"Ч ч"],
-  ["шко́ла","SHKO-la","school","Alphabet 26/33 · sh as in shop, always hard",null,"Ш ш"],
-  ["ещё","yi-SHSHO","more, still","Alphabet 27/33 · long soft sh-sh (not shch as in Ukrainian)",null,"Щ щ"],
-  ["подъе́зд","pad-YEZD","building entrance","Alphabet 28/33 · hard sign: a clean break before ye",null,"Ъ ъ"],
-  ["ты","ty","you","Alphabet 29/33 · deep i: say ee with the tongue pulled back",null,"Ы ы"],
-  ["мать","mat'","mother","Alphabet 30/33 · soft sign: no sound, softens the letter before",null,"Ь ь"],
-  ["э́то","E-ta","this","Alphabet 31/33 · e as in bet",null,"Э э"],
-  ["юг","yuk","south","Alphabet 32/33 · yu as in you",null,"Ю ю"],
-  ["я́блоко","YA-bla-ka","apple","Alphabet 33/33 · ya as in yard",null,"Я я"],
+ {name:"0 · Alphabet",goal:"Every letter: its name, its sounds, a teacher's tip and example words",p:[
+  {"L": 1, "t": "А а", "n": "а", "nr": "a", "pr": [["a as in father", "when stressed", "а"], ["a short, relaxed a", "when unstressed", "мама"]], "te": "Under stress it is the open a of 'father'. Without stress it gets shorter and lazier, but it is still an a.", "ex": [["ма́ма", "MA-ma", "mom"], ["да", "da", "yes"], ["ка́рта", "KAR-ta", "map"]]},
+  {"L": 1, "t": "Б б", "n": "бэ", "nr": "be", "pr": [["b as in boy", "before a vowel", "ба"], ["p", "at the end of a word", "хлеб"]], "te": "A normal b, except at the end of a word, where Russian switches the voice off and it comes out as p. Ukrainian keeps the b; Russian does not.", "ex": [["брат", "brat", "brother"], ["соба́ка", "sa-BA-ka", "dog"], ["хлеб", "khlyep", "bread"]]},
+  {"L": 1, "t": "В в", "n": "вэ", "nr": "ve", "pr": [["v as in vote", "before a vowel", "ва"], ["f", "at the end of a word or before к, с, т, ч", "любовь"]], "te": "It looks like an English B but it is v. At the end of a word, or before a voiceless consonant, it becomes f.", "ex": [["вода́", "va-DA", "water"], ["сло́во", "SLO-va", "word"], ["любо́вь", "lyu-BOF'", "love"]]},
+  {"L": 1, "t": "Г г", "n": "гэ", "nr": "ge", "pr": [["hard g as in go", "usually", "га"], ["k", "at the end of a word", "снег"], ["v", "in the endings -ого and -его", "его"]], "te": "A hard g, as in 'go': not the soft h of Ukrainian. At the end of a word it becomes k, and in the endings -ого and -его it is said v.", "ex": [["го́род", "GO-rat", "city"], ["снег", "snyek", "snow"], ["его́", "yi-VO", "his, him"]]},
+  {"L": 1, "t": "Д д", "n": "дэ", "nr": "de", "pr": [["d, tongue on the teeth", "before a vowel", "да"], ["t", "at the end of a word", "сад"]], "te": "Put the tongue on the back of the upper teeth. At the end of a word it becomes t. Before е, и, ё, ю, я it is soft, as in оди́н.", "ex": [["дом", "dom", "house"], ["оди́н", "a-DEEN", "one"], ["сад", "sat", "garden"]]},
+  {"L": 1, "t": "Е е", "n": "е", "nr": "ye", "pr": [["ye as in yes", "at the start of a word or after a vowel", "е"], ["soft consonant + e", "after a consonant, stressed", "нет"], ["close to i", "when unstressed", "тебя"]], "te": "Е is 'ye'. After a consonant the y melts into the consonant and softens it: нет is nyet. Without stress it fades to a short i. Americans forget the y and say a hard 'net'.", "ex": [["е́сли", "YES-li", "if"], ["нет", "nyet", "no"], ["тебя́", "ti-BYA", "you (object)"]]},
+  {"L": 1, "t": "Ё ё", "n": "ё", "nr": "yo", "pr": [["yo as in yoga", "always, and always stressed", "ё"]], "te": "Always 'yo', and always the stressed syllable. Printed Russian often leaves the two dots off and writes е, so learn the words that have it.", "ex": [["ёлка", "YOL-ka", "fir tree"], ["всё", "fsyo", "everything"], ["моё", "ma-YO", "my (neuter)"]]},
+  {"L": 1, "t": "Ж ж", "n": "жэ", "nr": "zhe", "pr": [["hard zh, as the s in measure", "before a vowel", "жа"], ["sh", "at the end of a word", "муж"]], "te": "The middle sound of 'measure', always hard: after ж the letter и is said like ы. At the end of a word it becomes sh.", "ex": [["жить", "zhyt'", "to live"], ["то́же", "TO-zhe", "also"], ["муж", "mush", "husband"]]},
+  {"L": 1, "t": "З з", "n": "зэ", "nr": "ze", "pr": [["z as in zoo", "before a vowel", "за"], ["s", "at the end of a word", "раз"]], "te": "A plain z, which becomes s at the end of a word.", "ex": [["зима́", "zi-MA", "winter"], ["ро́за", "RO-za", "rose"], ["раз", "ras", "once"]]},
+  {"L": 1, "t": "И и", "n": "и", "nr": "ee", "pr": [["ee as in see", "always", "и"]], "te": "A clear 'ee', and it softens the consonant in front of it. Careful if you also learn Ukrainian: there this letter is the short i of 'bit'.", "ex": [["и́мя", "EE-mya", "name"], ["и́ли", "EE-li", "or"], ["они́", "a-NEE", "they"]]},
+  {"L": 1, "t": "Й й", "n": "и краткое", "nr": "ee KRAT-ka-ye (short i)", "pr": [["y as in boy or yes", "always", "ой"]], "te": "A short y sound, never a full vowel. It usually closes a syllable, as in мой.", "ex": [["мой", "moy", "my"], ["йо́гурт", "YO-gurt", "yogurt"], ["музе́й", "mu-ZYEY", "museum"]]},
+  {"L": 1, "t": "К к", "n": "ка", "nr": "ka", "pr": [["k with no puff of air", "always", "ка"]], "te": "The k of 'sky', without the burst of breath that English adds at the start of 'kite'.", "ex": [["кот", "kot", "cat"], ["рука́", "ru-KA", "hand"], ["как", "kak", "how"]]},
+  {"L": 1, "t": "Л л", "n": "эль", "nr": "el'", "pr": [["dark l, as in full", "before а, о, у, ы", "ла"], ["soft l, as in million", "before е, ё, и, ю, я, ь", "ля"]], "te": "Two different l's. The hard one is the dark l of 'full', with the back of the tongue low. The soft one is light, with the tongue flat against the palate.", "ex": [["ла́мпа", "LAM-pa", "lamp"], ["де́ло", "DYE-la", "matter, business"], ["лю́ди", "LYU-di", "people"]]},
+  {"L": 1, "t": "М м", "n": "эм", "nr": "em", "pr": [["m as in mom", "always", "ма"]], "te": "The same as English m.", "ex": [["мо́ре", "MO-rye", "sea"], ["вре́мя", "VRYE-mya", "time"], ["там", "tam", "there"]]},
+  {"L": 1, "t": "Н н", "n": "эн", "nr": "en", "pr": [["n as in no", "always", "на"]], "te": "It looks like an English H but it is n, with the tongue on the back of the teeth. Before е and и it is soft, close to the ny in 'canyon'.", "ex": [["ночь", "noch'", "night"], ["она́", "a-NA", "she"], ["сон", "son", "sleep, dream"]]},
+  {"L": 1, "t": "О о", "n": "о", "nr": "o", "pr": [["o as in more", "when stressed", "о"], ["a", "when unstressed", "окно"]], "te": "Russian О is a true o only under the stress. Everywhere else it relaxes into a. Americans read every о as 'oh', which sounds foreign at once. Find the stressed syllable first, then let the other о's go soft.", "ex": [["о́чень", "O-chin'", "very"], ["окно́", "ak-NO", "window"], ["пока́", "pa-KA", "bye"]]},
+  {"L": 1, "t": "П п", "n": "пэ", "nr": "pe", "pr": [["p with no puff of air", "always", "па"]], "te": "The p of 'spin', not the p of 'pin'.", "ex": [["парк", "park", "park"], ["па́па", "PA-pa", "dad"], ["суп", "sup", "soup"]]},
+  {"L": 1, "t": "Р р", "n": "эр", "nr": "er", "pr": [["tapped or rolled r", "always", "ра"]], "te": "It looks like an English P but it is r. Tap or roll the tongue tip on the ridge behind your teeth; never curl it back as in the American r.", "ex": [["ра́но", "RA-na", "early"], ["пра́вда", "PRAV-da", "truth"], ["мир", "meer", "peace, world"]]},
+  {"L": 1, "t": "С с", "n": "эс", "nr": "es", "pr": [["s as in sun", "always", "са"]], "te": "It looks like an English C but it is always s.", "ex": [["сестра́", "sis-TRA", "sister"], ["ма́сло", "MAS-la", "butter"], ["нос", "nos", "nose"]]},
+  {"L": 1, "t": "Т т", "n": "тэ", "nr": "te", "pr": [["t, tongue on the teeth, no puff", "always", "та"]], "te": "Touch the tongue to the back of the upper teeth and release without a burst of breath. With a soft sign (ть) it is soft, almost like 'ty' said in one go.", "ex": [["тут", "tut", "here"], ["кто", "kto", "who"], ["рот", "rot", "mouth"]]},
+  {"L": 1, "t": "У у", "n": "у", "nr": "u", "pr": [["oo as in food", "always", "у"]], "te": "It looks like an English y but it is 'oo'. It is the one vowel that barely changes without stress.", "ex": [["у́тро", "U-tra", "morning"], ["дру́жба", "DRUZH-ba", "friendship"], ["иду́", "i-DU", "I am going"]]},
+  {"L": 1, "t": "Ф ф", "n": "эф", "nr": "ef", "pr": [["f as in fun", "always", "фа"]], "te": "The same as English f.", "ex": [["фо́то", "FO-ta", "photo"], ["ко́фе", "KO-fye", "coffee"], ["шеф", "shef", "boss, chef"]]},
+  {"L": 1, "t": "Х х", "n": "ха", "nr": "kha", "pr": [["kh, as in Scottish loch", "always", "ха"]], "te": "Not the English x. Shape your mouth for k, but let the air rub through instead of stopping it.", "ex": [["хо́лодно", "KHO-lad-na", "cold"], ["пло́хо", "PLO-kha", "badly"], ["смех", "smyekh", "laughter"]]},
+  {"L": 1, "t": "Ц ц", "n": "цэ", "nr": "tse", "pr": [["ts as in cats", "always", "ца"]], "te": "The ts of 'cats', said as one quick sound. It is always hard: after ц, the letters и and е sound like ы and э.", "ex": [["цирк", "tsyrk", "circus"], ["центр", "tsentr", "centre"], ["оте́ц", "a-TYETS", "father"]]},
+  {"L": 1, "t": "Ч ч", "n": "че", "nr": "che", "pr": [["soft ch as in cheese", "always", "ча"]], "te": "A soft ch, as in 'cheese'. One famous exception: in что the ч is said sh, so it sounds like 'shto'.", "ex": [["чай", "chay", "tea"], ["ве́чер", "VYE-chir", "evening"], ["врач", "vrach", "doctor"]]},
+  {"L": 1, "t": "Ш ш", "n": "ша", "nr": "sha", "pr": [["hard sh", "always", "ша"]], "te": "A hard, dark sh, with the tongue pulled back. It is always hard: after ш the letter и is said like ы.", "ex": [["шко́ла", "SHKO-la", "school"], ["маши́на", "ma-SHY-na", "car"], ["ваш", "vash", "your"]]},
+  {"L": 1, "t": "Щ щ", "n": "ща", "nr": "shsha", "pr": [["long, soft sh", "always", "ща"]], "te": "A long, soft sh, said with the tongue forward and the lips spread, as if smiling. It is not the 'shch' of Ukrainian. Contrast it with the hard Ш.", "ex": [["ещё", "yi-SHSHO", "more, still"], ["борщ", "borshsh", "borscht"], ["пло́щадь", "PLO-shshat'", "square"]]},
+  {"L": 1, "t": "Ъ ъ", "n": "твёрдый знак", "nr": "TVYOR-dyy znak (hard sign)", "pr": [["no sound of its own", "a clean break before е, ё, ю, я", "подъезд"]], "te": "The hard sign is silent and rare. It puts a tiny break between a consonant and the next vowel, so that vowel keeps its full y sound.", "ex": [["подъе́зд", "pad-YEST", "building entrance"], ["объясни́ть", "ab-yis-NEET'", "to explain"], ["съесть", "syest'", "to eat up"]]},
+  {"L": 1, "t": "Ы ы", "n": "ы", "nr": "y", "pr": [["deep i, no English equivalent", "always", "ы"]], "te": "Say 'ee', keep your lips spread, and pull your tongue back as if for 'oo'. Americans say a plain 'ee', and that changes words: быть (to be) becomes бить (to beat). Ы never starts a word.", "ex": [["ты", "ty", "you"], ["мы", "my", "we"], ["ры́ба", "RY-ba", "fish"]]},
+  {"L": 1, "t": "Ь ь", "n": "мягкий знак", "nr": "MYAKH-kiy znak (soft sign)", "pr": [["no sound of its own", "softens the consonant before it", "день"]], "te": "The soft sign is silent. It tells you to say the consonant before it softly, with the tongue raised toward the palate. It can change the word: мат is checkmate, мать is mother.", "ex": [["день", "dyen'", "day"], ["соль", "sol'", "salt"], ["семья́", "sim'-YA", "family"]]},
+  {"L": 1, "t": "Э э", "n": "э", "nr": "e", "pr": [["e as in bet", "always", "э"]], "te": "A plain e, as in 'bet', with no y in front and no softening. You will meet it mostly at the start of words.", "ex": [["э́то", "E-ta", "this"], ["поэ́т", "pa-ET", "poet"], ["э́хо", "E-kha", "echo"]]},
+  {"L": 1, "t": "Ю ю", "n": "ю", "nr": "yu", "pr": [["yu as in you", "at the start of a word or after a vowel", "ю"], ["soft consonant + u", "after a consonant", "лю"]], "te": "У with a y in front. After a consonant the y melts into that consonant and makes it soft.", "ex": [["юг", "yuk", "south"], ["люблю́", "lyu-BLYU", "I love"], ["твою́", "tva-YU", "your (feminine, object)"]]},
+  {"L": 1, "t": "Я я", "n": "я", "nr": "ya", "pr": [["ya as in yard", "when stressed", "я"], ["close to i", "when unstressed", "язык"]], "te": "А with a y in front, and on its own the word for 'I'. Without stress it fades toward 'yi' or 'i': язы́к is yi-ZYK.", "ex": [["я́блоко", "YA-bla-ka", "apple"], ["язы́к", "yi-ZYK", "language"], ["меня́", "mi-NYA", "me"]]},
   ["молоко́","ma-la-KO","milk","Vowel reduction 1/4 · both unstressed о sound like a",null,"О→а"],
   ["хорошо́","kha-ra-SHO","good, well","Vowel reduction 2/4 · only the stressed о is a real o",null,"О→а"],
   ["спаси́бо","spa-SEE-ba","thank you","Vowel reduction 3/4 · the final о sounds like a",null,"О→а"],
@@ -494,21 +511,26 @@ function langFromHash(){const h=(location.hash||"").replace("#","");return LANGS
 let lang=(()=>{const h=langFromHash();if(h)return h;try{const v=JSON.parse(localStorage.getItem("uaLang")||"null");if(LANGS[v])return v}catch(e){}return "uk"})();
 let STAGES=LANGS[lang].stages;
 
-const APPV="v12-07c";
+const APPV="v12-07d";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
 try{if(!store.get("uaSounds2",false)){Object.keys(best).forEach(k=>{if(k.startsWith("0-"))delete best[k]});store.set("uaBest2",best);store.set("uaSounds2",true)}}catch(e){}
 try{if(!store.get("uaKeys3",false)){const nb={};for(const k of Object.keys(best)){const m=/^(\d+)-(\d+)$/.exec(k);
-    if(m){const ph=STAGES_UK[+m[1]]&&STAGES_UK[+m[1]].p[+m[2]];if(ph){const nk="t-"+ph[0].replace(/\u0301/g,"").trim();nb[nk]=Math.max(nb[nk]||0,best[k])}}else nb[k]=best[k]}
+    if(m){const ph=STAGES_UK[+m[1]]&&STAGES_UK[+m[1]].p[+m[2]];if(ph&&ph[0]){const nk="t-"+ph[0].replace(/\u0301/g,"").trim();nb[nk]=Math.max(nb[nk]||0,best[k])}}else nb[k]=best[k]}
   best=nb;store.set("uaBest2",best);store.set("uaKeys3",true)}}catch(e){}
 let custom=store.get("uaCustom",[]); // [{id,stage,uk(text),rom,en,note,lang}]
 try{if(!store.get("uaLang1",false)){const nb={};for(const k of Object.keys(best)){nb[/^(uk|ru):/.test(k)?k:"uk:"+k]=best[k]}
   custom.forEach(c=>{if(!c.lang)c.lang="uk"});store.set("uaBest2",nb);store.set("uaCustom",custom);best=nb;store.set("uaLang1",true)}}catch(e){}
-const L=(s=st)=>STAGES[s].p.concat(custom.filter(c=>c.stage===s&&(c.lang||"uk")===lang).map(c=>[c.uk,c.rom,c.en,c.note||"",c.id]));
+let sub=0,subKey="";
+const rowOf=(e,k)=>e.L?[e.ex[k][0],e.ex[k][1],e.ex[k][2],"",null,e.t,e]:e;
+const L=(s=st)=>STAGES[s].p.map((e,i)=>rowOf(e,(e.L&&s===st&&i===idx)?Math.min(sub,e.ex.length-1):0)).concat(custom.filter(c=>c.stage===s&&(c.lang||"uk")===lang).map(c=>[c.uk,c.rom,c.en,c.note||"",c.id]));
 // progress is keyed by the phrase itself, so adding or reordering phrases never moves levels around
 const pkey=p=>!p?"":lang+":"+(p[4]?"c-"+p[4]:"t-"+plain(p[0]).trim());
 const key=i=>pkey(L()[i]);
+const wkey=w=>lang+":t-"+plain(w).trim();
+// a letter's level is the lowest level among its example words
+const lvl=i=>{const p=L()[i];return p[6]?Math.min(...p[6].ex.map(x=>best[wkey(x[0])]||0)):(best[key(i)]||0)};
 function savePos(){store.set("uaPos_"+lang,{s:st,i:idx})}
 let st=0,idx=0;{const pos=store.get("uaPos_"+lang,null)||(lang==="uk"?store.get("uaPos2",{s:0,i:0}):null)||{s:0,i:0};st=Number.isInteger(pos.s)&&pos.s>=0&&pos.s<STAGES.length?pos.s:0;idx=Number.isInteger(pos.i)&&pos.i>=0?pos.i:0}
 let drilling=false, busy=false;
@@ -633,12 +655,23 @@ function warn(m){warnings=warnings||new Set();if(warnings.has(m))return;warnings
 // ---- UI
 function renderTabs(){$("tabs").innerHTML=STAGES.map((s,i)=>`<button class="${i===st?'on':''}" data-s="${i}">${s.name}</button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(+b.dataset.s,0))}
-function render(){const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx];renderTabs();
+function markInto(el,word,tile){let seq=tile.split(" ").pop().toLowerCase();if(seq==="’")seq="'";const low=word.toLowerCase();let i=0,run="";
+  while(i<word.length){if(low.startsWith(seq,i)){if(run){el.append(run);run=""}const m=document.createElement("mark");m.textContent=word.substr(i,seq.length);el.append(m);i+=seq.length}else{run+=word[i];i++}}
+  if(run)el.append(run)}
+function pickWord(k){if(k===sub)return speak(L()[idx][0]);stopDrill();cancelListen();sub=k;render();if(SR)freshListener();if(!busy)timerIdle()}
+function renderAlpha(p){const box=$("alpha"),e=p[6];if(!e){box.style.display="none";return}
+  box.style.display="block";
+  const nm=$("aName");nm.textContent="";nm.append("🔊 Letter name: «"+e.n+"» ");const r=document.createElement("span");r.className="rom2";r.textContent=e.nr;nm.append(r);nm.onclick=()=>speak(e.n);
+  const pr=$("aProns");pr.textContent="";e.pr.forEach(x=>{const b=document.createElement("button");b.className="chip";const s1=document.createElement("b");s1.textContent="🔊 "+x[0];b.append(s1," · "+x[1]);b.onclick=()=>speak(x[2]);pr.append(b)});
+  $("aTeachL").textContent="Your "+LANGS[lang].en+" teacher says: ";$("aTeach").textContent=e.te;
+  const ex=$("aEx");ex.textContent="";e.ex.forEach((w,k)=>{const b=document.createElement("button");const lv=best[wkey(w[0])]||0;b.className="chip ex"+(k===sub?" on":"")+(lv?" l"+lv:"");b.setAttribute("lang",lang);
+    markInto(b,w[0],e.t);b.onclick=()=>pickWord(k);ex.append(b)})}
+function render(){{const sk=lang+":"+st+":"+idx;if(sk!==subKey){sub=0;subKey=sk}}const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx];renderTabs();
   $("num").innerHTML="";$("num").append(`Phrase ${st}.${idx+1} of ${P.length}`);if(p[4]){const sp=document.createElement("span");sp.className="star";sp.textContent="  ★ yours";const rm=document.createElement("button");rm.className="mini";rm.textContent="Remove";rm.onclick=()=>removeCustom(p[4]);$("num").append(sp,rm)}
-  const lt=$("letter");if(p[5]){lt.textContent=p[5];lt.style.display="inline-flex"}else lt.style.display="none";$("uk").setAttribute("lang",lang);$("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
+  const lt=$("letter");if(p[5]){lt.textContent=p[5];lt.style.display="inline-flex"}else lt.style.display="none";renderAlpha(p);if(p[6])$("num").append(` · word ${sub+1} of ${p[6].ex.length}`);$("uk").setAttribute("lang",lang);$("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
   $("card").classList.toggle("hide",$("hideRom").checked);
   $("result").classList.remove("show");
-  const lv=P.map((_,i)=>best[key(i)]||0),pass=lv.filter(l=>l>=3).length;
+  const lv=P.map((_,i)=>lvl(i)),pass=lv.filter(l=>l>=3).length;
   $("prog").style.width=(pass/P.length*100)+"%";
   $("stageGoal").textContent=S.goal;
   $("mastery").textContent=`${pass}/${P.length} proficient${pass/P.length>=.8?" ✓ stage passed":""}`;
@@ -646,9 +679,9 @@ function render(){const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx]
   $("dots").querySelectorAll("b").forEach(b=>b.onclick=()=>go(st,+b.dataset.i));
   savePos()}
 function setLevel(l,k){k=k||key(idx);if(!best[k]||l>best[k]){best[k]=l;store.set("uaBest2",best)}
-  const P=L();const lv=P.map((_,i)=>best[key(i)]||0),pass=lv.filter(x=>x>=3).length;
+  const P=L();const lv=P.map((_,i)=>lvl(i)),pass=lv.filter(x=>x>=3).length;
   $("prog").style.width=(pass/P.length*100)+"%";$("mastery").textContent=`${pass}/${P.length} proficient${pass/P.length>=.8?" ✓ stage passed":""}`;
-  const i2=L().findIndex(q=>pkey(q)===k);const d=i2>=0&&$("dots").children[i2];if(d)d.className=`l${best[k]}${i2===idx?" cur":""}`}
+  [...$("dots").children].forEach((d,i)=>{const v=lvl(i);d.className=(v?"l"+v:"")+(i===idx?" cur":"")});if(L()[idx][6])renderAlpha(L()[idx])}
 const ERR={
   none:"This browser can't listen. Rate yourself below.",
   "not-allowed":"The microphone is blocked. "+(inFrame?"Inside the Claude app the page can't use it — open the app from a web address in Safari or Chrome, or rate yourself below.":"Allow microphone access for this page in your browser settings, then try again."),
@@ -687,8 +720,9 @@ async function doRepeat(){if(busy)return 0;busy=true;cancelled=false;
 $("play").onclick=()=>speak(L()[idx][0]);
 $("rec").onclick=()=>{if(tapWaiter){const r=tapWaiter;tapWaiter=null;$("rec").classList.remove("listening");doRepeat().then(v=>r(v||0))}else doRepeat()};
 function go(ns,ni){stopDrill();cancelListen();st=ns;idx=ni;render();if(SR)freshListener();if(!busy)timerIdle()}
-$("next").onclick=()=>go(st,(idx+1)%L().length);
-$("prev").onclick=()=>go(st,(idx-1+L().length)%L().length);
+function stepWord(d){stopDrill();cancelListen();sub+=d;render();if(SR)freshListener();if(!busy)timerIdle()}
+$("next").onclick=()=>{const e=L()[idx][6];if(e&&sub<e.ex.length-1)stepWord(1);else go(st,(idx+1)%L().length)};
+$("prev").onclick=()=>{const e=L()[idx][6];if(e&&sub>0)stepWord(-1);else go(st,(idx-1+L().length)%L().length)};
 $("hideRom").onchange=()=>$("card").classList.toggle("hide",$("hideRom").checked);
 $("self").querySelectorAll("button").forEach(b=>b.onclick=()=>{setLevel(+b.dataset.l);$("score").textContent="Self-rated";$("lvl").textContent=b.dataset.l+" · "+LVL[b.dataset.l];$("lvl").style.background=LC[b.dataset.l]});
 
@@ -701,12 +735,14 @@ function stopDrill(){drillId++;if(tapWaiter){const r=tapWaiter;tapWaiter=null;$(
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 $("drill").onclick=async()=>{if(drilling)return stopDrill();
   stopDrill();drilling=true;const my=drillId;const alive=()=>drilling&&my===drillId;$("drill").textContent="■ Stop";
-  while(alive()){const target=L()[idx][0];
+  while(alive()){const cur=L()[idx],target=cur[0];
+    if(cur[6]&&sub===0){await speak(cur[6].n);if(!alive())break;await wait(500);await speak(cur[6].pr[0][2]);if(!alive())break;await wait(500)}
     await speak(target);if(!alive())break;await wait(700);
     const l=await askRepeat();if(!alive())break;
     if((l||0)<3){await wait(1200);if(!alive())break;await speak(target);await wait(700);if(!alive())break;await askRepeat()}
     await wait(1800);if(!alive())break;
-    idx=(idx+1)%L().length;render();if(SR)freshListener()}};
+    if(cur[6]&&sub<cur[6].ex.length-1)sub++;else idx=(idx+1)%L().length;
+    render();if(SR)freshListener()}};
 // ---- custom phrases: translate with Claude, store per person
 let db=null,uid=null,sample=null,draft=null;
 const STAGE_HELP_BASE=["0 Sounds: a single word for pronunciation practice","1 Greetings: hellos, goodbyes, thanks, everyday warmth","2 About me: introducing himself, his job, survival phrases like 'repeat please'","3 Ask her: questions he asks her about her life","4 My story: statements about his past, family, history, told in past tense","5 Feelings: affection, compliments, romance"];
@@ -827,6 +863,7 @@ applyLangUI();
 $("resetMic").onclick=()=>{cancelListen();if(SR)freshListener();timerIdle();tSet("","🔄 Microphone reset","Tap Repeat, then speak")};
 $("fullReload").onclick=()=>{savePos();location.reload()};
 if(SR)freshListener();
+$("letter").onclick=()=>{const e=L()[idx][6];speak(e?e.n:L()[idx][0])};
 render();
 </script>
 </body>
