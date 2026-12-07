@@ -49,6 +49,11 @@ main{max-width:640px;margin:0 auto;padding:0 16px 40px}
 .timer.grade .tbar i{width:100%;background:var(--blue);animation:pulse .8s infinite}
 .timer.done .tbar i{width:100%;background:var(--good)}
 @media (min-width:700px){.tlabel{font-size:17px}.tbar{height:14px;border-radius:7px}.timer{padding:12px 16px}}
+.langsw{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card);gap:2px}
+.langsw button{border:0;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;padding:8px 16px;border-radius:999px;min-height:40px;cursor:pointer}
+.langsw button[aria-checked="true"]{background:var(--blue);color:#fff}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media (min-width:700px){.langsw button{font-size:17px;padding:10px 20px;min-height:46px}}
 .result{margin-top:14px;padding:12px;border-radius:12px;background:var(--bg);font-size:14px;display:none}
 .result.show{display:block}
 .score{font-size:22px;font-weight:700}
@@ -116,8 +121,12 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 </head>
 <body>
 <header>
-  <h1><span></span>Говори́ зі мно́ю</h1>
-  <div class="sub">Listen → repeat → get scored. Ukrainian phrases for getting to know her. <span style="opacity:.7">· v12-05n</span></div>
+  <div class="hdr"><h1><span></span>Говори́ зі мно́ю</h1>
+    <div class="langsw" id="langsw" role="radiogroup" aria-label="Practice language">
+      <button role="radio" data-l="uk" lang="uk" aria-checked="true">Українська</button>
+      <button role="radio" data-l="ru" lang="ru" aria-checked="false">Русский</button>
+    </div></div>
+  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07a</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -201,8 +210,8 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
   <details class="card setup" id="setup">
     <summary>iPad setup checklist</summary>
     <ol>
-      <li><b>Ukrainian voice:</b> Settings → Accessibility → Spoken Content → Voices → Ukrainian → download <b>Lesya (Enhanced)</b>.</li>
-      <li><b>Dictation on:</b> Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>.</li>
+      <li><b id="setVoiceL">Ukrainian voice:</b> <span id="setVoice">Settings → Accessibility → Spoken Content → Voices → Ukrainian → download <b>Lesya (Enhanced)</b>.</span></li>
+      <li><b>Dictation on:</b> <span id="setDict">Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>.</span></li>
       <li><b>Let Safari listen:</b> Settings → Privacy &amp; Security → Speech Recognition and Microphone → allow <b>Safari</b>.</li>
       <li><b>Stop the microphone pop-up:</b> Settings → Apps → Safari → Microphone → <b>Allow</b> (on older iPadOS: Settings → Safari → Microphone). Also Settings → Privacy &amp; Security → Speech Recognition → <b>Safari on</b>.</li>
       <li><b>Open in Safari</b> from a web address (not inside the Claude app, which blocks the microphone). Tap Share → <b>Add to Home Screen</b> for a one-tap icon; if the mic stops working from the icon, use the Safari tab.</li>
@@ -215,7 +224,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 </main>
 
 <script>
-const STAGES=[
+const STAGES_UK=[
  {name:"0 · Sounds",goal:"Alphabet, two-letter sounds and gliding vowels",p:[
   ["ма́ма","MA-ma","mom","Alphabet 1/37 · a as in father",null,"А а"],
   ["брат","brat","brother","Alphabet 2/37 · b as in boy",null,"Б б"],
@@ -342,21 +351,166 @@ const STAGES=[
   ["Цілу́ю!","tsi-LU-yu","Kisses!"],
   ["Я коха́ю тебе́.","ya ko-KHA-yu te-BE","I love you (romantic).","Save it for when it's true"]]}
 ];
+const STAGES_RU=[
+ {name:"0 · Sounds",goal:"Alphabet, vowel reduction, gliding vowels and sound pairs",p:[
+  ["ма́ма","MA-ma","mom","Alphabet 1/33 · a as in father",null,"А а"],
+  ["брат","brat","brother","Alphabet 2/33 · b; at the end of a word it sounds like p",null,"Б б"],
+  ["вода́","va-DA","water","Alphabet 3/33 · v; f at the end of a word. Unstressed о sounds like a",null,"В в"],
+  ["го́род","GO-rat","city","Alphabet 4/33 · hard g as in go (not the Ukrainian h)",null,"Г г"],
+  ["дом","dom","house","Alphabet 5/33 · d; t at the end of a word",null,"Д д"],
+  ["ве́чер","VYE-chir","evening","Alphabet 6/33 · ye; softens the letter before it. Unstressed it sounds like i",null,"Е е"],
+  ["ёлка","YOL-ka","fir tree","Alphabet 7/33 · yo, always stressed (often printed as е)",null,"Ё ё"],
+  ["жить","zhyt'","to live","Alphabet 8/33 · zh as in measure, always hard",null,"Ж ж"],
+  ["зима́","zi-MA","winter","Alphabet 9/33 · z as in zoo",null,"З з"],
+  ["и́мя","EE-mya","name","Alphabet 10/33 · ee as in see (longer than the Ukrainian и)",null,"И и"],
+  ["мой","moy","my","Alphabet 11/33 · y as in boy",null,"Й й"],
+  ["кот","kot","cat","Alphabet 12/33 · k with no puff of air",null,"К к"],
+  ["ла́мпа","LAM-pa","lamp","Alphabet 13/33 · l as in full",null,"Л л"],
+  ["мо́ре","MO-rye","sea","Alphabet 14/33 · m as in mom",null,"М м"],
+  ["ночь","noch'","night","Alphabet 15/33 · n as in no",null,"Н н"],
+  ["окно́","ak-NO","window","Alphabet 16/33 · o only when stressed; sounds like a when not",null,"О о"],
+  ["парк","park","park","Alphabet 17/33 · p with no puff of air",null,"П п"],
+  ["ры́ба","RY-ba","fish","Alphabet 18/33 · tapped or rolled r",null,"Р р"],
+  ["сестра́","sis-TRA","sister","Alphabet 19/33 · s as in sun",null,"С с"],
+  ["тут","tut","here","Alphabet 20/33 · t, tongue on the teeth",null,"Т т"],
+  ["у́тро","U-tra","morning","Alphabet 21/33 · oo as in food",null,"У у"],
+  ["фо́то","FO-ta","photo","Alphabet 22/33 · f as in fun",null,"Ф ф"],
+  ["хлеб","khlyep","bread","Alphabet 23/33 · kh, like Scottish loch",null,"Х х"],
+  ["цирк","tsyrk","circus","Alphabet 24/33 · ts as in cats, always hard",null,"Ц ц"],
+  ["чай","chay","tea","Alphabet 25/33 · ch as in church, always soft",null,"Ч ч"],
+  ["шко́ла","SHKO-la","school","Alphabet 26/33 · sh as in shop, always hard",null,"Ш ш"],
+  ["ещё","yi-SHSHO","more, still","Alphabet 27/33 · long soft sh-sh (not shch as in Ukrainian)",null,"Щ щ"],
+  ["подъе́зд","pad-YEZD","building entrance","Alphabet 28/33 · hard sign: a clean break before ye",null,"Ъ ъ"],
+  ["ты","ty","you","Alphabet 29/33 · deep i: say ee with the tongue pulled back",null,"Ы ы"],
+  ["мать","mat'","mother","Alphabet 30/33 · soft sign: no sound, softens the letter before",null,"Ь ь"],
+  ["э́то","E-ta","this","Alphabet 31/33 · e as in bet",null,"Э э"],
+  ["юг","yuk","south","Alphabet 32/33 · yu as in you",null,"Ю ю"],
+  ["я́блоко","YA-bla-ka","apple","Alphabet 33/33 · ya as in yard",null,"Я я"],
+  ["молоко́","ma-la-KO","milk","Vowel reduction 1/4 · both unstressed о sound like a",null,"О→а"],
+  ["хорошо́","kha-ra-SHO","good, well","Vowel reduction 2/4 · only the stressed о is a real o",null,"О→а"],
+  ["спаси́бо","spa-SEE-ba","thank you","Vowel reduction 3/4 · the final о sounds like a",null,"О→а"],
+  ["друг","druk","friend","Vowel reduction 4/4 · final г, д, б, в, з, ж turn voiceless: друг ends in k",null,"-г→к"],
+  ["май","may","May","Gliding vowels 1/5 · ай = eye",null,"ай"],
+  ["хокке́й","kha-KYEY","hockey","Gliding vowels 2/5 · ей = ay as in day",null,"ей"],
+  ["геро́й","gi-ROY","hero","Gliding vowels 3/5 · ой = oy as in boy",null,"ой"],
+  ["си́ний","SEE-niy","dark blue","Gliding vowels 4/5 · ий = ee + y",null,"ий"],
+  ["но́вый","NO-vyy","new","Gliding vowels 5/5 · ый = deep ы + y",null,"ый"],
+  ["быть","byt'","to be","Sound pairs 1/8 · Ы: deep i · tip: if it isn't heard, say «Я хочу быть» (ya kha-CHU byt')",null,"Ы"],
+  ["бить","beet'","to beat","Sound pairs 2/8 · И: ee · the soft б before и is the difference",null,"И"],
+  ["был","byl","(he) was","Sound pairs 3/8 · Ы: deep i",null,"Ы"],
+  ["бил","beel","(he) beat","Sound pairs 4/8 · И: ee",null,"И"],
+  ["мат","mat","checkmate","Sound pairs 5/8 · hard т at the end",null,"Т"],
+  ["мать","mat'","mother","Sound pairs 6/8 · soft т: the soft sign changes the word",null,"ТЬ"],
+  ["за́мок","ZA-mak","castle","Sound pairs 7/8 · stress on the first syllable",null,"ЗА́"],
+  ["замо́к","za-MOK","lock","Sound pairs 8/8 · same letters, stress moved: a different word",null,"О́"]]},
+ {name:"1 · Greetings",goal:"Open and close every conversation",p:[
+  ["Приве́т!","pri-VYET","Hi!",""],
+  ["До́брое у́тро!","DOB-ra-ye U-tra","Good morning!",""],
+  ["До́брый день!","DOB-ryy dyen'","Good afternoon / Hello",""],
+  ["До́брый ве́чер!","DOB-ryy VYE-chir","Good evening!",""],
+  ["Как дела́?","kak di-LA","How are you?",""],
+  ["Хорошо́, спаси́бо. А у тебя́?","kha-ra-SHO, spa-SEE-ba. a u ti-BYA?","Good, thanks. And you?",""],
+  ["Рад тебя́ ви́деть!","rat ti-BYA VEE-dit'","Happy to see you!","Рад = male speaker"],
+  ["Я скуча́л по тебе́.","ya sku-CHAL pa ti-BYE","I missed you.",""],
+  ["Спаси́бо!","spa-SEE-ba","Thank you!",""],
+  ["Пожа́луйста.","pa-ZHA-lus-ta","Please / You're welcome","The й is usually not heard"],
+  ["Извини́.","iz-vi-NEE","Sorry (informal)",""],
+  ["До встре́чи!","da FSTRYE-chi","See you soon!","в before a voiceless sound is said f"],
+  ["Пока́!","pa-KA","Bye!",""],
+  ["Споко́йной но́чи!","spa-KOY-nay NO-chi","Good night!",""],
+  ["Сла́дких снов!","SLAT-kikh snof","Sweet dreams!",""]]},
+ {name:"2 · About me",goal:"Say who you are; survive when lost",p:[
+  ["Меня́ зову́т Джон.","mi-NYA za-VUT Dzhon","My name is John.","Swap in your name"],
+  ["Я из Аме́рики.","ya iz a-MYE-ri-ki","I'm from America.",""],
+  ["Я живу́ в Теха́се.","ya zhy-VU f ti-KHA-sye","I live in Texas.","Swap in your state or city"],
+  ["Мне три́дцать лет.","mnye TREE-tsat' lyet","I am thirty years old.","21, 31 → год; 22–24 → го́да; otherwise лет"],
+  ["Я рабо́таю инжене́ром.","ya ra-BO-ta-yu in-zhy-NYE-ram","I work as an engineer.","The job takes -ом"],
+  ["Я учу́ ру́сский язы́к.","ya u-CHU RUS-kiy yi-ZYK","I'm learning Russian.",""],
+  ["Я немно́го говорю́ по-ру́сски.","ya ni-MNO-ga ga-va-RYU pa-RUS-ki","I speak a little Russian.",""],
+  ["Я не понима́ю.","ya ni pa-ni-MA-yu","I don't understand.",""],
+  ["Повтори́, пожа́луйста.","paf-ta-REE, pa-ZHA-lus-ta","Repeat, please.",""],
+  ["Говори́ поме́дленнее, пожа́луйста.","ga-va-REE pa-MYED-li-ni-ye, pa-ZHA-lus-ta","Speak slower, please.",""],
+  ["Как сказа́ть э́то по-ру́сски?","kak ska-ZAT' E-ta pa-RUS-ki?","How do you say this in Russian?",""],
+  ["Что э́то зна́чит?","shto E-ta ZNA-chit?","What does this mean?","что is said shto"],
+  ["Поправля́й меня́, пожа́луйста.","pa-prav-LYAY mi-NYA, pa-ZHA-lus-ta","Please correct me.",""]]},
+ {name:"3 · Ask her",goal:"Show real curiosity about her life",p:[
+  ["Отку́да ты?","at-KU-da ty?","Where are you from?",""],
+  ["Где ты вы́росла?","gdye ty VY-ras-la?","Where did you grow up?","Feminine -ла"],
+  ["Чем ты занима́ешься?","chyem ty za-ni-MA-ish-sya?","What do you do?",""],
+  ["Что ты лю́бишь де́лать?","shto ty LYU-bish' DYE-lat'?","What do you like to do?",""],
+  ["Кака́я твоя́ люби́мая еда́?","ka-KA-ya tva-YA lyu-BEE-ma-ya yi-DA?","What's your favorite food?",""],
+  ["Кака́я твоя́ люби́мая му́зыка?","ka-KA-ya tva-YA lyu-BEE-ma-ya MU-zy-ka?","What's your favorite music?",""],
+  ["У тебя́ есть бра́тья и́ли сёстры?","u ti-BYA yest' BRAT'-ya EE-li SYOS-try?","Do you have brothers or sisters?",""],
+  ["Расскажи́ мне о свое́й семье́.","ras-ka-ZHY mnye a sva-YEY sim'-YE","Tell me about your family.",""],
+  ["Расскажи́ о своём де́тстве.","ras-ka-ZHY a sva-YOM DYETST-vye","Tell me about your childhood.",""],
+  ["Како́е твоё люби́мое ме́сто в Оде́ссе?","ka-KO-ye tva-YO lyu-BEE-ma-ye MYES-ta v a-DYE-sye?","What's your favorite place in Odesa?","Swap in her city"],
+  ["О чём ты мечта́ешь?","a CHYOM ty mich-TA-ish'?","What do you dream about?",""],
+  ["Как прошёл твой день?","kak pra-SHOL tvoy dyen'?","How was your day?","Daily habit"],
+  ["Что ты ду́маешь?","shto ty DU-ma-ish'?","What do you think?",""],
+  ["Хо́чешь пойти́ на ко́фе?","KHO-chish' pay-TEE na KO-fye?","Want to go for coffee?",""],
+  ["Когда́ мы уви́димся?","kag-DA my u-VEE-dim-sya?","When will we see each other?",""],
+  ["Како́й язы́к тебе́ удо́бнее?","ka-KOY yi-ZYK ti-BYE u-DOB-ni-ye?","Which language is more comfortable for you?",""]]},
+ {name:"4 · My story",goal:"Tell a 1-minute story (male past tense)",p:[
+  ["Я роди́лся в Чика́го.","ya ra-DEEL-sya f chi-KA-ga","I was born in Chicago.","Swap in your city"],
+  ["Я вы́рос в ма́леньком го́роде.","ya VY-ras v MA-lin'-kam GO-ra-dye","I grew up in a small town.",""],
+  ["Когда́ я был ма́леньким, я люби́л футбо́л.","kag-DA ya byl MA-lin'-kim, ya lyu-BEEL fud-BOL","When I was little, I loved football.",""],
+  ["У меня́ есть брат и сестра́.","u mi-NYA yest' brat i sis-TRA","I have a brother and a sister.",""],
+  ["Мои́ роди́тели живу́т во Флори́де.","ma-EE ra-DEE-ti-li zhy-VUT va fla-REE-dye","My parents live in Florida.",""],
+  ["Я учи́лся в университе́те.","ya u-CHEEL-sya v u-ni-vir-si-TYE-tye","I studied at university.",""],
+  ["Пото́м я перее́хал в Нью-Йо́рк.","pa-TOM ya pi-ri-YE-khal v nyu-YORK","Then I moved to New York.",""],
+  ["Одна́жды я заблуди́лся в лесу́.","ad-NAZH-dy ya za-blu-DEEL-sya v li-SU","One time I got lost in the woods.","The classic story starter"],
+  ["Э́то бы́ло о́чень смешно́.","E-ta BY-la O-chin' smish-NO","It was very funny.",""],
+  ["Я тогда́ о́чень испуга́лся.","ya tag-DA O-chin' is-pu-GAL-sya","I was really scared then.",""],
+  ["Моё люби́мое воспомина́ние — пое́здка с па́пой.","ma-YO lyu-BEE-ma-ye vas-pa-mi-NA-ni-ye — pa-YEST-ka s PA-pay","My favorite memory is a trip with my dad.",""],
+  ["Я всегда́ мечта́л уви́деть Оде́ссу.","ya fsig-DA mich-TAL u-VEE-dit' a-DYE-su","I've always dreamed of seeing Odesa.",""],
+  ["Я люблю́ путеше́ствовать.","ya lyu-BLYU pu-ti-SHEST-va-vat'","I love to travel.",""],
+  ["Снача́ла бы́ло тру́дно, но в конце́ концо́в всё получи́лось.","sna-CHA-la BY-la TRUD-na, no f kan-TSE kan-TSOF fsyo pa-lu-CHEE-las'","At first it was hard, but in the end it all worked out.",""]]},
+ {name:"5 · Feelings",goal:"Express warmth and affection",p:[
+  ["Ты мне о́чень нра́вишься.","ty mnye O-chin' NRA-vish-sya","I really like you.","Early-stage, sweet"],
+  ["Ты о́чень краси́вая.","ty O-chin' kra-SEE-va-ya","You're very beautiful.",""],
+  ["Мне с тобо́й хорошо́.","mnye s ta-BOY kha-ra-SHO","I feel good with you.",""],
+  ["Я сча́стлив.","ya SHSHAS-lif","I'm happy.","Male ending; сч sounds like щ and the т is silent"],
+  ["Я ду́маю о тебе́.","ya DU-ma-yu a ti-BYE","I'm thinking about you.",""],
+  ["Ты моё со́лнышко.","ty ma-YO SON-ysh-ka","You're my sunshine.","The л in со́лнышко is silent"],
+  ["Обнима́ю!","ab-ni-MA-yu","Hugs!","End of texts and calls"],
+  ["Целу́ю!","tsy-LU-yu","Kisses!",""],
+  ["Я тебя́ люблю́.","ya ti-BYA lyu-BLYU","I love you.","The romantic phrase: save it for when it's true"]]},
+];
 
-const APPV="v12-05n";
+// ---- language profiles: everything language-specific lives here
+const LANGS={
+  uk:{name:"Українська",en:"Ukrainian",speech:"uk-UA",tts:"uk",stages:STAGES_UK,voiceNames:/lesya/i,
+      strict:new Set(["кит","кіт","лис","ліс","бик","бік"]),other:"Russian",
+      sub:"Ukrainian phrases for getting to know her.",
+      voiceTip:"Settings → Accessibility → Spoken Content → Voices → Ukrainian → download <b>Lesya (Enhanced)</b>.",
+      dictTip:"Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Ukrainian</b>."},
+  ru:{name:"Русский",en:"Russian",speech:"ru-RU",tts:"ru",stages:STAGES_RU,voiceNames:/milena|yuri|katya/i,
+      strict:new Set(["быть","бить","был","бил","мат","мать","угол","уголь"]),other:"Ukrainian",
+      sub:"Russian phrases for getting to know her.",
+      voiceTip:"Settings → Accessibility → Spoken Content → Voices → Russian → download <b>Milena (Enhanced)</b>.",
+      dictTip:"Settings → General → Keyboard → turn on <b>Enable Dictation</b>, then Dictation Languages → add <b>Russian</b>."}
+};
+function langFromHash(){const h=(location.hash||"").replace("#","");return LANGS[h]?h:null}
+let lang=(()=>{const h=langFromHash();if(h)return h;try{const v=JSON.parse(localStorage.getItem("uaLang")||"null");if(LANGS[v])return v}catch(e){}return "uk"})();
+let STAGES=LANGS[lang].stages;
+
+const APPV="v12-07a";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
 try{if(!store.get("uaSounds2",false)){Object.keys(best).forEach(k=>{if(k.startsWith("0-"))delete best[k]});store.set("uaBest2",best);store.set("uaSounds2",true)}}catch(e){}
 try{if(!store.get("uaKeys3",false)){const nb={};for(const k of Object.keys(best)){const m=/^(\d+)-(\d+)$/.exec(k);
-    if(m){const ph=STAGES[+m[1]]&&STAGES[+m[1]].p[+m[2]];if(ph){const nk="t-"+ph[0].replace(/\u0301/g,"").trim();nb[nk]=Math.max(nb[nk]||0,best[k])}}else nb[k]=best[k]}
+    if(m){const ph=STAGES_UK[+m[1]]&&STAGES_UK[+m[1]].p[+m[2]];if(ph){const nk="t-"+ph[0].replace(/\u0301/g,"").trim();nb[nk]=Math.max(nb[nk]||0,best[k])}}else nb[k]=best[k]}
   best=nb;store.set("uaBest2",best);store.set("uaKeys3",true)}}catch(e){}
-let custom=store.get("uaCustom",[]); // [{id,stage,uk,rom,en,note}]
-const L=(s=st)=>STAGES[s].p.concat(custom.filter(c=>c.stage===s).map(c=>[c.uk,c.rom,c.en,c.note||"",c.id]));
+let custom=store.get("uaCustom",[]); // [{id,stage,uk(text),rom,en,note,lang}]
+try{if(!store.get("uaLang1",false)){const nb={};for(const k of Object.keys(best)){nb[/^(uk|ru):/.test(k)?k:"uk:"+k]=best[k]}
+  custom.forEach(c=>{if(!c.lang)c.lang="uk"});store.set("uaBest2",nb);store.set("uaCustom",custom);best=nb;store.set("uaLang1",true)}}catch(e){}
+const L=(s=st)=>STAGES[s].p.concat(custom.filter(c=>c.stage===s&&(c.lang||"uk")===lang).map(c=>[c.uk,c.rom,c.en,c.note||"",c.id]));
 // progress is keyed by the phrase itself, so adding or reordering phrases never moves levels around
-const pkey=p=>!p?"":p[4]?"c-"+p[4]:"t-"+plain(p[0]).trim();
+const pkey=p=>!p?"":lang+":"+(p[4]?"c-"+p[4]:"t-"+plain(p[0]).trim());
 const key=i=>pkey(L()[i]);
-let st=0,idx=0;{const pos=store.get("uaPos2",{s:0,i:0})||{};st=Number.isInteger(pos.s)&&pos.s>=0&&pos.s<STAGES.length?pos.s:0;idx=Number.isInteger(pos.i)&&pos.i>=0?pos.i:0}
+function savePos(){store.set("uaPos_"+lang,{s:st,i:idx})}
+let st=0,idx=0;{const pos=store.get("uaPos_"+lang,null)||(lang==="uk"?store.get("uaPos2",{s:0,i:0}):null)||{s:0,i:0};st=Number.isInteger(pos.s)&&pos.s>=0&&pos.s<STAGES.length?pos.s:0;idx=Number.isInteger(pos.i)&&pos.i>=0?pos.i:0}
 let drilling=false, busy=false;
 
 const plain=t=>t.replace(/́/g,"");
@@ -365,11 +519,15 @@ function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let 
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // loose = forgive Ukrainian sounds the iPad's listener confuses (и/і, е/є, ґ/г, soft sign, щ/ш, word breaks).
 // Russian spellings get no help: a Russian word only counts if it is letter-for-letter the Ukrainian one.
-const loose=t=>norm(t).replace(/[іїи]/g,"и").replace(/є/g,"е").replace(/ґ/g,"г").replace(/ь/g,"").replace(/щ/g,"ш").replace(/ться|тся/g,"ця").replace(/\s+/g,"");
+const looseUk=t=>norm(t).replace(/[іїи]/g,"и").replace(/є/g,"е").replace(/ґ/g,"г").replace(/ь/g,"").replace(/щ/g,"ш").replace(/ться|тся/g,"ця").replace(/\s+/g,"");
+// Russian: forgive ё written as е, -тся/-ться and word breaks; the soft sign and ы/и still count
+const looseRu=t=>norm(t).replace(/ё/g,"е").replace(/ться|тся/g,"ца").replace(/\s+/g,"");
+const loose=t=>lang==="ru"?looseRu(t):looseUk(t);
 const ratio=(a,b)=>{const M=Math.max(a.length,b.length)||1;return 1-lev(a,b)/M};
-const STRICT=new Set(["кит","кіт","лис","ліс","бик","бік"]);
-function scoreAlt(target,alt){const strict=STRICT.has(norm(target));let x=sim(target,alt,strict);
-  if(isRussian(target,alt))return Math.min(x,.5); // Russian doesn't count unless it is exactly the Ukrainian word
+function scoreAlt(target,alt){const strict=LANGS[lang].strict.has(norm(target));let x=sim(target,alt,strict);
+  // sound pairs: saying the other word of the pair is a miss, not "nearly right"
+  if(strict){const tw=norm(target);if(norm(alt).split(" ").some(w=>w!==tw&&LANGS[lang].strict.has(w)))return Math.min(x,.4)}
+  if(isOther(target,alt))return Math.min(x,.5); // the other language doesn't count unless the words are spelled the same
   if(plain(target).trim().split(/\s+/).length===1)for(const w of norm(alt).split(" "))if(w)x=Math.max(x,sim(target,w,strict));
   return x}
 const RU=/[ыэёъ]/;
@@ -378,26 +536,34 @@ function ruVariants(w){let out=[w];for(let i=0;i<w.length;i++){const c=w[i];cons
   if(reps)out=out.flatMap(v=>reps.map(r=>v.slice(0,i)+r+v.slice(i+1)).concat([v]))}return out.filter(v=>v!==w)}
 function isRussian(target,alt){const a=norm(alt);if(RU.test(a))return true;const heard=new Set(a.split(" "));
   for(const w of norm(target).split(" ")){if(!/[ієї]/.test(w))continue;if(heard.has(w))continue;if(ruVariants(w).some(v=>heard.has(v)))return true}return false}
-const sim=(a,b,strict)=>{if(strict||RU.test(b))return ratio(norm(a),norm(b));return Math.max(ratio(norm(a),norm(b)),.95*ratio(loose(a),loose(b)))};
+// Ukrainian look-alikes of a Russian target: Russian е/о/ы written as Ukrainian і/и (лес→ліс, кот→кіт, мой→мій, ты→ти)
+const UKL=/[іїєґ]/;
+function ukVariants(w){let out=[w];for(let i=0;i<w.length;i++){const c=w[i];const reps=(c==="е"||c==="о")?["і"]:null;
+  if(reps)out=out.flatMap(v=>reps.map(r=>v.slice(0,i)+r+v.slice(i+1)).concat([v]))}return out.filter(v=>v!==w)}
+function isUkrainian(target,alt){const a=norm(alt);if(UKL.test(a))return true;const heard=new Set(a.split(" "));
+  for(const w of norm(target).split(" ")){if(!/[еоы]/.test(w))continue;if(heard.has(w))continue;if(ukVariants(w).some(v=>heard.has(v)))return true}return false}
+const isOther=(t,a)=>lang==="ru"?isUkrainian(t,a):isRussian(t,a);
+const sim=(a,b,strict)=>{if(strict||(lang==="uk"?RU.test(b):UKL.test(b)))return ratio(norm(a),norm(b));return Math.max(ratio(norm(a),norm(b)),.95*ratio(loose(a),loose(b)))};
 const toLevel=s=>s>=.95?4:s>=.85?3:s>=.7?2:1;
 const LVL=["","Starting","Developing","Proficient","Natural"],LC=["","var(--bad)","var(--mid)","var(--good)","#0e5c32"];
 
 // ---- voice
 let ukVoice=null;
-function pickVoice(){const vs=speechSynthesis.getVoices();const uk=vs.filter(v=>/^uk/i.test(v.lang));ukVoice=uk.find(v=>/enhanced|premium/i.test(v.name+v.voiceURI))||uk.find(v=>/lesya/i.test(v.name))||uk[0]||null;
+function pickVoice(){if(!("speechSynthesis" in window))return;const P=LANGS[lang],pre=P.speech.slice(0,2);const vs=speechSynthesis.getVoices();const cand=vs.filter(v=>(v.lang||"").toLowerCase().startsWith(pre));ukVoice=cand.find(v=>/enhanced|premium/i.test(v.name+v.voiceURI))||cand.find(v=>P.voiceNames.test(v.name))||cand[0]||null;
 }
 if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;
-  setTimeout(()=>{pickVoice();if(!ukVoice&&!tts&&speechSynthesis.getVoices().length)warn("No Ukrainian voice found on this device. iPad: Settings → Accessibility → Spoken Content → Voices → Ukrainian → download Lesya. See the iPad setup checklist.")},4000)}
+  setTimeout(()=>{pickVoice();if(!ukVoice&&!tts&&speechSynthesis.getVoices().length)voiceWarn()},4000)}
 let tts=null; // Claude voice, when the viewer offers it
+function voiceWarn(){if("speechSynthesis" in window&&!ukVoice&&!tts&&speechSynthesis.getVoices().length)warn("No "+LANGS[lang].en+" voice found on this device. See the iPad setup checklist for how to add one.")}
 let curUtt=null; // kept referenced: some browsers drop an unreferenced utterance and never report "end"
 function browserSpeak(t){return new Promise(res=>{if(!("speechSynthesis" in window)){warn("This browser can't speak.");return res()}
   let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(guard);res()};
   const rate=$("slow").checked?.7:.95,guard=setTimeout(fin,2500+Math.round(t.length*120/rate));
   if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t);curUtt=u;u.lang="uk-UA";if(ukVoice)try{u.voice=ukVoice}catch(e){}u.rate=rate;u.onend=fin;u.onerror=fin;
+  const u=new SpeechSynthesisUtterance(t);curUtt=u;u.lang=LANGS[lang].speech;if(ukVoice)try{u.voice=ukVoice}catch(e){}u.rate=rate;u.onend=fin;u.onerror=fin;
   setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){fin()}},30)})}
 async function speak(text){const t=plain(text);
-  if(tts){try{await Promise.race([tts.speak(t,{language:"uk",rate:$("slow").checked?.75:1}),new Promise((_,rej)=>setTimeout(()=>rej({code:"timeout"}),4000+t.length*150))]);return}catch(e){if(e&&e.code==="not_granted")tts=null;if(e&&e.code==="viewer_stopped")return;if(e&&e.code==="timeout"){try{tts.stop()}catch(_){}return}}}
+  if(tts){try{await Promise.race([tts.speak(t,{language:LANGS[lang].tts,rate:$("slow").checked?.75:1}),new Promise((_,rej)=>setTimeout(()=>rej({code:"timeout"}),4000+t.length*150))]);return}catch(e){if(e&&e.code==="not_granted")tts=null;if(e&&e.code==="viewer_stopped")return;if(e&&e.code==="timeout"){try{tts.stop()}catch(_){}return}}}
   return browserSpeak(t)}
 
 // ---- recognition
@@ -432,7 +598,7 @@ function freshListener(){
   lfr.style.cssText="position:absolute;left:-9999px;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
   document.body.appendChild(lfr);frameRefreshes++}
 function SRctor(){try{const w=lfr&&lfr.contentWindow;const C=w&&(w.SpeechRecognition||w.webkitSpeechRecognition);if(C)return C}catch(e){}return SR}
-function makeRec(){const r=new (SRctor())();r.lang="uk-UA";r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
+function makeRec(){const r=new (SRctor())();r.lang=LANGS[lang].speech;r.interimResults=true;r.continuous=false;r.maxAlternatives=5;return r}
 function cancelListen(){if(!busy)return;cancelled=true;try{rec&&rec.abort()}catch(e){}}
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
   // a listener that was stopped by our own timer (not by Safari's "end") may still be shutting down: never reuse it
@@ -466,7 +632,7 @@ function renderTabs(){$("tabs").innerHTML=STAGES.map((s,i)=>`<button class="${i=
   $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(+b.dataset.s,0))}
 function render(){const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx];renderTabs();
   $("num").innerHTML="";$("num").append(`Phrase ${st}.${idx+1} of ${P.length}`);if(p[4]){const sp=document.createElement("span");sp.className="star";sp.textContent="  ★ yours";const rm=document.createElement("button");rm.className="mini";rm.textContent="Remove";rm.onclick=()=>removeCustom(p[4]);$("num").append(sp,rm)}
-  const lt=$("letter");if(p[5]){lt.textContent=p[5];lt.style.display="inline-flex"}else lt.style.display="none";$("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
+  const lt=$("letter");if(p[5]){lt.textContent=p[5];lt.style.display="inline-flex"}else lt.style.display="none";$("uk").setAttribute("lang",lang);$("uk").textContent=p[0];$("rom").textContent=p[1];$("en").textContent=p[2];$("note").textContent=p[3]||"";
   $("card").classList.toggle("hide",$("hideRom").checked);
   $("result").classList.remove("show");
   const lv=P.map((_,i)=>best[key(i)]||0),pass=lv.filter(l=>l>=3).length;
@@ -475,7 +641,7 @@ function render(){const S=STAGES[st],P=L();if(idx>=P.length)idx=0;const p=P[idx]
   $("mastery").textContent=`${pass}/${P.length} proficient${pass/P.length>=.8?" ✓ stage passed":""}`;
   $("dots").innerHTML=lv.map((l,i)=>`<b class="${l?'l'+l:''} ${i===idx?'cur':''}" data-i="${i}">${i+1}</b>`).join("");
   $("dots").querySelectorAll("b").forEach(b=>b.onclick=()=>go(st,+b.dataset.i));
-  store.set("uaPos2",{s:st,i:idx})}
+  savePos()}
 function setLevel(l,k){k=k||key(idx);if(!best[k]||l>best[k]){best[k]=l;store.set("uaBest2",best)}
   const P=L();const lv=P.map((_,i)=>best[key(i)]||0),pass=lv.filter(x=>x>=3).length;
   $("prog").style.width=(pass/P.length*100)+"%";$("mastery").textContent=`${pass}/${P.length} proficient${pass/P.length>=.8?" ✓ stage passed":""}`;
@@ -487,7 +653,7 @@ const ERR={
   "no-speech":"I didn't hear anything. Tap Repeat, wait for the red button to pulse, then speak right away.",
   "audio-capture":"No microphone found. Check that nothing else is using it.",
   network:"The speech service couldn't be reached. Check your internet connection.",
-  "language-not-supported":"This device can't recognize Ukrainian. On iPad add Ukrainian under Settings → General → Keyboard → Dictation Languages.",
+  "language-not-supported":"This device can't recognize this language. On iPad add it under Settings → General → Keyboard → Dictation Languages.",
   start:"The microphone didn't start. Wait a second and tap Repeat again.",
   "tap-again":"The iPad's microphone needed a moment. Tap Repeat again and speak.",
   aborted:"Listening was stopped. Tap Repeat to try again."};
@@ -499,7 +665,7 @@ function showResult(out,ctx){ctx=ctx||{text:L()[idx][0],k:key(idx)};const target
   const l=toLevel(s);$("score").textContent=Math.round(s*100)+"%";$("lvl").textContent=l+" · "+LVL[l];$("lvl").style.background=LC[l];
   const heardW=new Set(norm(bestAlt).split(" ").map(loose));
   const marked=plain(target).split(/\s+/).map(w=>heardW.has(loose(w))||!loose(w)?`<span class="w-ok">${esc(w)}</span>`:`<span class="w-miss">${esc(w)}</span>`).join(" ");
-  $("heard").innerHTML=`Heard: “${esc(bestAlt)}”<br>Target: ${marked}`+(isRussian(target,bestAlt)?`<br><b>That sounds like Russian.</b> Say the Ukrainian: «${esc(plain(target))}»`:"");
+  $("heard").innerHTML=`Heard: “${esc(bestAlt)}”<br>Target: ${marked}`+(isOther(target,bestAlt)?`<br><b>That sounds like ${LANGS[lang].other}.</b> Say the ${LANGS[lang].en}: «${esc(plain(target))}»`:"");
   setLevel(l,ctx.k);return l}
 
 async function doRepeat(){if(busy)return 0;busy=true;cancelled=false;
@@ -511,7 +677,7 @@ async function doRepeat(){if(busy)return 0;busy=true;cancelled=false;
   b.classList.remove("listening");b.textContent="🎙 Repeat";$("play").disabled=false;
   if(cancelled){busy=false;cancelled=false;timerIdle();return 0}
   await wait(350);busy=false;const lv=showResult(out,ctx)||0;
-  if(out&&out.alts)timerDone($("score").textContent);else tSet("","⚠️ Didn't catch that","tap Repeat to try again");
+  if(out&&out.alts)timerDone($("score").textContent+" · "+LANGS[lang].en);else tSet("","⚠️ Didn't catch that","tap Repeat to try again");
   return lv}
 
 $("play").onclick=()=>speak(L()[idx][0]);
@@ -539,7 +705,7 @@ $("drill").onclick=async()=>{if(drilling)return stopDrill();
     idx=(idx+1)%L().length;render();if(SR)freshListener()}};
 // ---- custom phrases: translate with Claude, store per person
 let db=null,uid=null,sample=null,draft=null;
-const STAGE_HELP=["0 Sounds: a single word for pronunciation practice","1 Greetings: hellos, goodbyes, thanks, everyday warmth","2 About me: introducing himself, his job, survival phrases like 'repeat please'","3 Ask her: questions he asks her about her life","4 My story: statements about his past, family, history, told in past tense","5 Feelings: affection, compliments, romance"];
+const STAGE_HELP_BASE=["0 Sounds: a single word for pronunciation practice","1 Greetings: hellos, goodbyes, thanks, everyday warmth","2 About me: introducing himself, his job, survival phrases like 'repeat please'","3 Ask her: questions he asks her about her life","4 My story: statements about his past, family, history, told in past tense","5 Feelings: affection, compliments, romance"];
 $("stageIn").innerHTML+=STAGES.map((x,i)=>`<option value="${i}">${x.name}</option>`).join("");
 $("pvSel").innerHTML=STAGES.map((x,i)=>`<option value="${i}">${x.name}</option>`).join("");
 const deletedIds=new Set(store.get("uaDeleted",[]));
@@ -554,23 +720,32 @@ async function persist(c,del){saveLocal();if(!db||!uid)return;
     const all=snap.docs.filter(x=>x.id.startsWith("p-")).map(x=>x.data()).filter(Boolean);
     all.filter(c=>c.deleted).forEach(c=>deletedIds.add(c.id));
     const remote=all.filter(c=>!c.deleted&&typeof c.uk==="string"&&Number.isInteger(c.stage)&&c.stage>=0&&c.stage<STAGES.length&&!deletedIds.has(c.id));
+    remote.forEach(c=>{if(!c.lang)c.lang="uk"});
     const ids=new Set(remote.map(c=>c.id));
     const localOnly=custom.filter(c=>!ids.has(c.id)&&!deletedIds.has(c.id));
     custom=remote.concat(localOnly);saveLocal();for(const c of localOnly)await persist(c);render()}}
 }catch(e){if(!sample){$("trStatus").textContent="Translation works when this page is opened inside Claude.";$("tr").disabled=true}}})();
 
-function promptFor(en,forced){return `You are a native Ukrainian speaker from Odesa and a professor of English–Ukrainian interpretation, helping an American beginner talk with his Ukrainian girlfriend while they get to know each other.
+function promptFor(en,forced){const ru=lang==="ru",L1=ru?"Russian":"Ukrainian";
+  const forms=ru?`- The speaker is a MAN: masculine forms for "I" (past tense -л, adjectives like рад, счастлив).
+- He addresses his girlfriend informally with ты, using feminine forms for "you" (ты была, ты родилась).`
+  :`- The speaker is a MAN: use masculine forms for "I" (past tense -в, adjectives like радий, щасливий).
+- He addresses his girlfriend informally with ти, using feminine forms for "you" (ти була, ти народилася).`;
+  const romz=ru?`- Romanization shows how it is actually SAID: syllables joined by hyphens, words separated by spaces, the stressed syllable in CAPITALS; unstressed о is written a, unstressed е/я are written i, final voiced consonants are devoiced. Use: г=g, х=kh, и=ee when stressed and i when not, ы=y, ё=yo, е=ye, ж=zh, ч=ch, ш=sh, щ=shsh, ц=ts, ю=yu, я=ya, ь=' . Example: Как дела́? → kak di-LA`
+  :`- Romanization: syllables joined by hyphens, words separated by spaces, the stressed syllable in CAPITALS. Use: г=h, ґ=g, х=kh, и=y, і=i, ї=yi, й=i or y, є=ye, ж=zh, ч=ch, ш=sh, щ=shch, ц=ts, ю=yu, я=ya, ь=' . Example: До́брий ве́чір → DOB-ryi VE-chir`;
+  const help=STAGE_HELP_BASE.map(h=>h.replace("Ukrainian",L1));
+  return `You are a native ${L1} speaker from Odesa and a professor of English–${L1} interpretation, helping an American beginner talk with his girlfriend in ${L1} while they get to know each other.
 
-Translate this English phrase into natural, standard modern Ukrainian, the way he would really say it to her:
+Translate this English phrase into natural, standard modern ${L1}, the way he would really say it to her:
 """${en}"""
 
 Rules:
-- The speaker is a MAN: use masculine forms for "I" (past tense -в, adjectives like радий, щасливий).
-- He addresses his girlfriend informally with ти, using feminine forms for "you" (ти була, ти народилася).
+- Reply in ${L1} only${ru?" (never Ukrainian)":" (never Russian)"}.
+${forms}
 - Warm, natural, conversational. Not word-for-word if that sounds unnatural.
-- Mark stress with the combining acute accent U+0301 right after the stressed vowel in every word of two or more syllables.
-- Romanization: syllables joined by hyphens, words separated by spaces, the stressed syllable in CAPITALS. Use: г=h, ґ=g, х=kh, и=y, і=i, ї=yi, й=i or y, є=ye, ж=zh, ч=ch, ш=sh, щ=shch, ц=ts, ю=yu, я=ya, ь=' . Example: До́брий ве́чір → DOB-ryi VE-chir
-- Pick the best section: ${STAGE_HELP.join("; ")}.${forced!=null?` The learner chose section ${forced}; use it.`:""}
+- Mark stress with the combining acute accent U+0301 right after the stressed vowel in every word of two or more syllables (ё needs no mark).
+${romz}
+- Pick the best section: ${help.join("; ")}.${forced!=null?` The learner chose section ${forced}; use it.`:""}
 - "note": one short tip under 14 words (grammar, gender ending, or when to use it). Empty string if none.
 - "en": the English meaning, lightly cleaned up.
 
@@ -587,14 +762,14 @@ $("tr").onclick=async()=>{const en=$("enIn").value.trim();if(!en){$("trStatus").
   try{const v=await sample.json(promptFor(en,forced),{modelTier:"default"});
     if(!v||typeof v.uk!=="string"||!v.uk.trim())throw {code:"bad"};
     let stg=forced!=null?forced:parseInt(v.stage,10);if(!(stg>=0&&stg<STAGES.length))stg=1;
-    draft={uk:String(v.uk).trim().slice(0,300),rom:String(v.rom||"").trim().slice(0,300),en:String(v.en||en).trim().slice(0,300),note:String(v.note||"").trim().slice(0,160),stage:stg};
+    draft={lang,uk:String(v.uk).trim().slice(0,300),rom:String(v.rom||"").trim().slice(0,300),en:String(v.en||en).trim().slice(0,300),note:String(v.note||"").trim().slice(0,160),stage:stg};
     showDraft();$("trStatus").textContent="Check it, listen, then save.";
   }catch(e){$("trStatus").textContent=e&&e.code==="not_granted"?"Translation wasn't allowed. You can allow it next time you tap Translate.":e&&e.code==="rate_limited"?"Too many requests — wait a minute and try again.":"Couldn't translate that. Try rewording it."}
   $("tr").disabled=false};
 $("pvSel").onchange=()=>{if(draft)draft.stage=+$("pvSel").value};
-$("pvPlay").onclick=()=>draft&&speak(draft.uk);
+$("pvPlay").onclick=()=>draft&&draft.lang===lang&&speak(draft.uk);
 $("pvDrop").onclick=()=>{draft=null;$("pv").classList.remove("show");$("trStatus").textContent=""};
-$("pvSave").onclick=async()=>{if(!draft)return;const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...draft,created:Date.now()};
+$("pvSave").onclick=async()=>{if(!draft||draft.lang!==lang)return;const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...draft,created:Date.now()};
   custom.push(c);stopDrill();cancelListen();st=c.stage;idx=L().length-1;render();
   $("pv").classList.remove("show");$("enIn").value="";draft=null;$("trStatus").textContent="Saved to "+STAGES[c.stage].name+".";
   window.scrollTo({top:0,behavior:"smooth"});await persist(c)};
@@ -611,24 +786,42 @@ document.addEventListener("keydown",e=>{const t=e.target;if(t&&(t.tagName==="TEX
   else if(k==="d"){$("drill").click()}
   else if(k==="h"){$("hideRom").checked=!$("hideRom").checked;$("hideRom").onchange()}});
 try{if(!inFrame&&!store.get("uaSetupSeen",false)){$("setup").open=true;store.set("uaSetupSeen",true)}}catch(e){}
-$("xCopy").onclick=async()=>{const txt="GOVORY1:"+JSON.stringify(custom.map(({id,stage,uk,rom,en,note})=>({id,stage,uk,rom,en,note})));
+$("xCopy").onclick=async()=>{const txt="GOVORY2:"+JSON.stringify(custom.map(({id,stage,uk,rom,en,note,lang})=>({id,stage,uk,rom,en,note,lang:lang||"uk"})));
   try{await navigator.clipboard.writeText(txt);$("xStatus").textContent=`Copied ${custom.length} phrase(s).`}
   catch(e){$("xIn").value=txt;$("xIn").select();$("xStatus").textContent="Copy didn't work here — the text is in the box; select it and copy."}};
-$("xImp").onclick=async()=>{let raw=$("xIn").value.trim();if(raw.startsWith("GOVORY1:"))raw=raw.slice(8);
+$("xImp").onclick=async()=>{let raw=$("xIn").value.trim();if(raw.startsWith("GOVORY1:")||raw.startsWith("GOVORY2:"))raw=raw.slice(8);
   let arr;try{arr=JSON.parse(raw)}catch(e){$("xStatus").textContent="That doesn't look like copied phrases.";return}
   if(!Array.isArray(arr)){$("xStatus").textContent="That doesn't look like copied phrases.";return}
   const have=new Set(custom.map(c=>c.id));let n=0;
   for(const c of arr){if(!c||typeof c.uk!=="string"||!Number.isInteger(c.stage)||c.stage<0||c.stage>=STAGES.length)continue;
     let id=String(c.id||"").replace(/[^a-z0-9]/gi,"").slice(0,24);if(have.has(id))continue;if(!id||deletedIds.has(id))id=Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n;deletedIds.delete(id);
-    const item={id,stage:c.stage,uk:String(c.uk).slice(0,300),rom:String(c.rom||"").slice(0,300),en:String(c.en||"").slice(0,300),note:String(c.note||"").slice(0,160)};
+    const item={id,lang:LANGS[c.lang]?c.lang:"uk",stage:c.stage,uk:String(c.uk).slice(0,300),rom:String(c.rom||"").slice(0,300),en:String(c.en||"").slice(0,300),note:String(c.note||"").slice(0,160)};
     custom.push(item);have.add(id);n++;await persist(item)}
   saveLocal();render();$("xIn").value="";$("xStatus").textContent=`Imported ${n} new phrase(s).`};
 if(!inFrame&&location.protocol.startsWith("http")){setTimeout(async()=>{try{
   const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});const h=await r.text();const m=/const APPV="([^"]+)"/.exec(h);
   if(m&&m[1]!==APPV){const b=document.createElement("button");b.className="btn primary";b.style.marginTop="10px";b.textContent="A newer version ("+m[1]+") is online. Tap to update";
     b.onclick=()=>{location.href=location.pathname+"?v="+encodeURIComponent(m[1])};const w=$("warn");w.classList.add("show");w.append(document.createElement("br"),b)}}catch(e){}},1500)}
+function applyLangUI(){const P=LANGS[lang];
+  document.querySelectorAll("#langsw button").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.l===lang)));
+  $("subText").textContent=P.sub;$("setVoiceL").textContent=P.en+" voice:";$("setVoice").innerHTML=P.voiceTip;$("setDict").innerHTML=P.dictTip;
+  if(draft&&draft.lang!==lang){draft=null;$("pv").classList.remove("show");$("trStatus").textContent=""}
+  store.set("uaLang",lang)}
+function setLang(l,fromHash){if(!LANGS[l])return;if(l===lang){if(!fromHash&&location.hash!=="#"+l)try{history.replaceState(null,"","#"+l)}catch(e){}return}
+  stopDrill();cancelListen();savePos();
+  lang=l;STAGES=LANGS[l].stages;store.set("uaLang",l);
+  if(!fromHash)try{history.replaceState(null,"","#"+l)}catch(e){}
+  idx=0;if(st>=STAGES.length)st=0;
+  if("speechSynthesis" in window){try{speechSynthesis.cancel()}catch(e){}pickVoice()}
+  if(SR)freshListener();
+  applyLangUI();render();timerIdle();setTimeout(voiceWarn,1500)}
+document.querySelectorAll("#langsw button").forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+$("langsw").addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();setLang(lang==="uk"?"ru":"uk");
+  const on=document.querySelector('#langsw button[aria-checked="true"]');if(on)on.focus()}});
+window.addEventListener("hashchange",()=>{const h=langFromHash();if(h)setLang(h,true)});
+applyLangUI();
 $("resetMic").onclick=()=>{cancelListen();if(SR)freshListener();timerIdle();tSet("","🔄 Microphone reset","Tap Repeat, then speak")};
-$("fullReload").onclick=()=>{store.set("uaPos2",{s:st,i:idx});location.reload()};
+$("fullReload").onclick=()=>{savePos();location.reload()};
 if(SR)freshListener();
 render();
 </script>
