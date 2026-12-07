@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no">
-<meta name="apple-mobile-web-app-title" content="Говори">
-<title>Говори зі мною — Ukrainian Speaking Practice</title>
+<meta name="apple-mobile-web-app-title" content="Talk to Me">
+<title>Talk to Me — Ukrainian &amp; Russian Speaking Practice</title>
 <style>
 :root{--bg:#f6f4ee;--card:#fff;--ink:#1d2433;--muted:#6b7280;--blue:#1f5fbf;--yellow:#f2c230;--good:#1f8a4c;--mid:#c27c0e;--bad:#c0392b;--line:#e5e1d6}
 @media (prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1e222b;--ink:#eef0f4;--muted:#9aa3b2;--line:#2d323d;--blue:#5b93e6}}
@@ -121,12 +121,12 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
 </head>
 <body>
 <header>
-  <div class="hdr"><h1><span></span>Говори́ зі мно́ю</h1>
+  <div class="hdr"><h1><span></span>Talk to Me</h1>
     <div class="langsw" id="langsw" role="radiogroup" aria-label="Practice language">
-      <button role="radio" data-l="uk" lang="uk" aria-checked="true">Українська</button>
-      <button role="radio" data-l="ru" lang="ru" aria-checked="false">Русский</button>
+      <button role="radio" data-l="uk" aria-checked="true">Ukrainian</button>
+      <button role="radio" data-l="ru" aria-checked="false">Russian</button>
     </div></div>
-  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07b</span></div>
+  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07c</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -494,7 +494,7 @@ function langFromHash(){const h=(location.hash||"").replace("#","");return LANGS
 let lang=(()=>{const h=langFromHash();if(h)return h;try{const v=JSON.parse(localStorage.getItem("uaLang")||"null");if(LANGS[v])return v}catch(e){}return "uk"})();
 let STAGES=LANGS[lang].stages;
 
-const APPV="v12-07b";
+const APPV="v12-07c";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
