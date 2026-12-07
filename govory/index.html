@@ -126,7 +126,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <button role="radio" data-l="uk" lang="uk" aria-checked="true">Українська</button>
       <button role="radio" data-l="ru" lang="ru" aria-checked="false">Русский</button>
     </div></div>
-  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07a</span></div>
+  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07b</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -494,7 +494,7 @@ function langFromHash(){const h=(location.hash||"").replace("#","");return LANGS
 let lang=(()=>{const h=langFromHash();if(h)return h;try{const v=JSON.parse(localStorage.getItem("uaLang")||"null");if(LANGS[v])return v}catch(e){}return "uk"})();
 let STAGES=LANGS[lang].stages;
 
-const APPV="v12-07a";
+const APPV="v12-07b";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
@@ -603,7 +603,7 @@ function cancelListen(){if(!busy)return;cancelled=true;try{rec&&rec.abort()}catc
 function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res({err:"none"});
   // a listener that was stopped by our own timer (not by Safari's "end") may still be shutting down: never reuse it
   if(!rec||attempt>0||recActive||recDirty){if(rec){try{rec.abort()}catch(e){}}rec=makeRec();recActive=false;recDirty=false}
-  const r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;const t0=Date.now();
+  let r=rec;let finals=null,last="",err=null,settled=false,t=null,started=false;const t0=Date.now();
   const finish=why=>{if(settled)return;settled=true;if(curFinish===finish)curFinish=null;clearTimeout(t);if(!cancelled)timerGrading();
     if(why==="end"){recActive=false}else{recDirty=true;recActive=false}
     const out=finals?{alts:finals}:last?{alts:[last]}:{err:err||"no-speech"};lastErr=out.err||"";
@@ -622,7 +622,10 @@ function listen(onPartial,attempt=0){return new Promise(res=>{if(!SR)return res(
   r.onerror=e=>{if(!settled)err=e.error};
   r.onend=()=>finish("end");
   t=setTimeout(stopSoon,60000);
-  try{r.start()}catch(e){err="start";finish("start")}})}
+  try{r.start()}catch(e){
+    try{const r2=new SR();r2.lang=r.lang;r2.interimResults=true;r2.continuous=false;r2.maxAlternatives=5;
+      r2.onstart=r.onstart;r2.onaudiostart=r.onaudiostart;r2.onresult=r.onresult;r2.onerror=r.onerror;r2.onend=r.onend;rec=r=r2;r2.start()}
+    catch(e2){err="start";finish("start")}}})}
 
 var warnings;
 function warn(m){warnings=warnings||new Set();if(warnings.has(m))return;warnings.add(m);const w=$("warn");w.textContent=[...warnings].join("\n\n");w.style.whiteSpace="pre-line";w.classList.add("show")}
@@ -676,8 +679,9 @@ async function doRepeat(){if(busy)return 0;busy=true;cancelled=false;
   const out=await listen(t=>{if(t&&!cancelled)$("heard").textContent="Hearing: “"+t+"”"});
   b.classList.remove("listening");b.textContent="🎙 Repeat";$("play").disabled=false;
   if(cancelled){busy=false;cancelled=false;timerIdle();return 0}
-  await wait(350);busy=false;const lv=showResult(out,ctx)||0;
-  if(out&&out.alts)timerDone($("score").textContent+" · "+LANGS[lang].en);else tSet("","⚠️ Didn't catch that","tap Repeat to try again");
+  await wait(350);if(SR)freshListener(); // automatic reset: every Repeat starts with a brand-new listener
+  busy=false;const lv=showResult(out,ctx)||0;
+  if(out&&out.alts)timerDone($("score").textContent+" · "+LANGS[lang].en);else tSet("","⚠️ Didn't catch that","microphone reset · tap Repeat again");
   return lv}
 
 $("play").onclick=()=>speak(L()[idx][0]);
