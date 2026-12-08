@@ -139,7 +139,7 @@ button,select,label,.dots b{touch-action:manipulation;-webkit-user-select:none;u
       <button role="radio" data-l="uk" aria-checked="true">Ukrainian</button>
       <button role="radio" data-l="ru" aria-checked="false">Russian</button>
     </div></div>
-  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-07e</span></div>
+  <div class="sub">Listen → repeat → get scored. <span id="subText">Ukrainian phrases for getting to know her.</span> <span style="opacity:.7">· v12-08a</span></div>
 </header>
 <main>
   <div class="tabs" id="tabs"></div>
@@ -316,7 +316,8 @@ const STAGES_UK=[
   ["До зу́стрічі!","do ZUS-tri-chi","See you soon!"],
   ["Бува́й!","bu-VAI","Bye!"],
   ["На добра́ніч!","na dob-RA-nich","Good night!"],
-  ["Соло́дких снів!","so-LOD-kykh sniv","Sweet dreams!"]]},
+  ["Соло́дких снів!","so-LOD-kykh sniv","Sweet dreams!"],
+  ["Приві́т, Зі́рочко! Я ра́дий тебе́ ба́чити.","pry-VIT, ZI-roch-ko! ya RA-dyi te-BE BA-chy-ty","Hello, Little Star! I'm happy to see you.","Зі́рочко = “little star”, a pet name (the calling form of зі́рочка). Ра́дий = male speaker"]]},
  {name:"2 · About me",goal:"Say who you are; survive when lost",p:[
   ["Мене́ зва́ти Джон.","me-NE ZVA-ty Dzhon","My name is John.","Swap in your name"],
   ["Я з Аме́рики.","ya z a-ME-ry-ky","I'm from America."],
@@ -441,7 +442,8 @@ const STAGES_RU=[
   ["До встре́чи!","da FSTRYE-chi","See you soon!","в before a voiceless sound is said f"],
   ["Пока́!","pa-KA","Bye!",""],
   ["Споко́йной но́чи!","spa-KOY-nay NO-chi","Good night!",""],
-  ["Сла́дких снов!","SLAT-kikh snof","Sweet dreams!",""]]},
+  ["Сла́дких снов!","SLAT-kikh snof","Sweet dreams!",""],
+  ["Приве́т, Звёздочка! Рад тебя́ ви́деть.","pri-VYET, ZVYOZ-dach-ka! rat ti-BYA VEE-dit'","Hello, Little Star! Happy to see you.","Звёздочка = “little star”, a pet name. Рад = male speaker"]]},
  {name:"2 · About me",goal:"Say who you are; survive when lost",p:[
   ["Меня́ зову́т Джон.","mi-NYA za-VUT Dzhon","My name is John.","Swap in your name"],
   ["Я из Аме́рики.","ya iz a-MYE-ri-ki","I'm from America.",""],
@@ -517,7 +519,7 @@ function langFromHash(){const h=(location.hash||"").replace("#","");return LANGS
 let lang=(()=>{const h=langFromHash();if(h)return h;try{const v=JSON.parse(localStorage.getItem("uaLang")||"null");if(LANGS[v])return v}catch(e){}return "uk"})();
 let STAGES=LANGS[lang].stages;
 
-const APPV="v12-07e";
+const APPV="v12-08a";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let best=store.get("uaBest2",{});
@@ -530,7 +532,10 @@ try{if(!store.get("uaLang1",false)){const nb={};for(const k of Object.keys(best)
   custom.forEach(c=>{if(!c.lang)c.lang="uk"});store.set("uaBest2",nb);store.set("uaCustom",custom);best=nb;store.set("uaLang1",true)}}catch(e){}
 let sub=0,subKey="";
 const rowOf=(e,k)=>e.L?[e.ex[k][0],e.ex[k][1],e.ex[k][2],"",null,e.t,e]:e;
-const L=(s=st)=>STAGES[s].p.map((e,i)=>rowOf(e,(e.L&&s===st&&i===idx)?Math.min(sub,e.ex.length-1):0)).concat(custom.filter(c=>c.stage===s&&(c.lang||"uk")===lang).map(c=>[c.uk,c.rom,c.en,c.note||"",c.id]));
+const LAT={"á":"а","é":"е","ó":"о","ý":"у","í":"і","Á":"А","É":"Е","Ó":"О"};
+const fixAcc=t=>String(t).replace(/[áéóýíÁÉÓ]/g,c=>LAT[c]+"\u0301");
+const L=(s=st)=>{const base=STAGES[s].p.map((e,i)=>rowOf(e,(e.L&&s===st&&i===idx)?Math.min(sub,e.ex.length-1):0));const have=new Set(base.map(r=>norm(r[0])));
+  return base.concat(custom.filter(c=>c.stage===s&&(c.lang||"uk")===lang&&!have.has(norm(fixAcc(c.uk)))).map(c=>[fixAcc(c.uk),c.rom,c.en,c.note||"",c.id]))};
 // progress is keyed by the phrase itself, so adding or reordering phrases never moves levels around
 const pkey=p=>!p?"":lang+":"+(p[4]?"c-"+p[4]:"t-"+plain(p[0]).trim());
 const key=i=>pkey(L()[i]);
@@ -827,7 +832,7 @@ $("tr").onclick=async()=>{const en=$("enIn").value.trim();if(!en){$("trStatus").
   try{const v=await sample.json(promptFor(en,forced),{modelTier:"default"});
     if(!v||typeof v.uk!=="string"||!v.uk.trim())throw {code:"bad"};
     let stg=forced!=null?forced:parseInt(v.stage,10);if(!(stg>=0&&stg<STAGES.length))stg=1;
-    draft={lang,uk:String(v.uk).trim().slice(0,300),rom:String(v.rom||"").trim().slice(0,300),en:String(v.en||en).trim().slice(0,300),note:String(v.note||"").trim().slice(0,160),stage:stg};
+    draft={lang,uk:fixAcc(String(v.uk).trim()).slice(0,300),rom:String(v.rom||"").trim().slice(0,300),en:String(v.en||en).trim().slice(0,300),note:String(v.note||"").trim().slice(0,160),stage:stg};
     showDraft();$("trStatus").textContent="Check it, listen, then save.";
   }catch(e){$("trStatus").textContent=e&&e.code==="not_granted"?"Translation wasn't allowed. You can allow it next time you tap Translate.":e&&e.code==="rate_limited"?"Too many requests — wait a minute and try again.":"Couldn't translate that. Try rewording it."}
   $("tr").disabled=false};
